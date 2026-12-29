@@ -1,0 +1,6 @@
+{
+  "name": "Byte AI Resume Studio",
+  "description": "AI-powered resume creation, 1,080+ template marketplace, ATS analysis, job matching, cover letters, career roadmap, portfolio builder, and application tracker.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

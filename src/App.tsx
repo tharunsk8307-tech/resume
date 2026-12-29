@@ -1,0 +1,730 @@
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import {
+  Bell,
+  Briefcase,
+  Compass,
+  FileText,
+  Globe,
+  Home,
+  Layers,
+  LayoutDashboard,
+  LayoutTemplate,
+  LogOut,
+  Mail,
+  Menu,
+  Moon,
+  Plus,
+  Settings,
+  Shield,
+  Sun,
+  Target,
+  FileSearch,
+  X,
+} from 'lucide-react';
+import { auth, logOut } from './lib/firebase.ts';
+import { apiDelete, apiGet, apiPost, apiPut } from './lib/api.ts';
+import { createEmptyResumeData, DEFAULT_RESUME_STYLE, DEFAULT_SECTION_ORDER } from './shared/sampleResume.ts';
+import { AuthView } from './components/AuthView.tsx';
+import { OnboardingWizard } from './components/OnboardingWizard.tsx';
+import { DashboardView } from './components/DashboardView.tsx';
+import { ResumeEditorView } from './components/ResumeEditorView.tsx';
+import { TemplatesView } from './components/TemplatesView.tsx';
+import { AtsView } from './components/AtsView.tsx';
+import { JobMatcherView } from './components/JobMatcherView.tsx';
+import { CoverLettersView } from './components/CoverLettersView.tsx';
+import { CareerAssistantView } from './components/CareerAssistantView.tsx';
+import { PortfolioView } from './components/PortfolioView.tsx';
+import { TrackerView } from './components/TrackerView.tsx';
+import { AdminView, NotificationsView, SettingsView } from './components/AdminAndSettingsViews.tsx';
+import { PublicPortfolioView, PublicResumeView } from './components/PublicViews.tsx';
+import { WorkspaceSkeleton } from './components/Skeletons.tsx';
+import type {
+  AppRoute,
+  AtsAnalysisRecord,
+  CareerPlanRecord,
+  CoverLetterRecord,
+  JobApplicationRecord,
+  JobMatchRecord,
+  NotificationRecord,
+  PortfolioRecord,
+  ResumeRecord,
+  ResumeTemplate,
+  UserProfile,
+} from './shared/types.ts';
+
+export default function App() {
+  const params = new URLSearchParams(window.location.search);
+  const publicShareSlug = params.get('share');
+  const publicPortfolioSlug = params.get('portfolio');
+
+  if (publicShareSlug) return <PublicResumeView slug={publicShareSlug} />;
+  if (publicPortfolioSlug) return <PublicPortfolioView slug={publicPortfolioSlug} />;
+
+  return <StudioApp />;
+}
+
+function StudioApp() {
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('byte-theme') !== 'light');
+  const [fbUser, setFbUser] = useState<FirebaseUser | null>(null);
+  const [emailSessionActive, setEmailSessionActive] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [resumes, setResumes] = useState<ResumeRecord[]>([]);
+  const [activeResume, setActiveResume] = useState<ResumeRecord | null>(null);
+  const [analyses, setAnalyses] = useState<AtsAnalysisRecord[]>([]);
+  const [matches, setMatches] = useState<JobMatchRecord[]>([]);
+  const [coverLetters, setCoverLetters] = useState<CoverLetterRecord[]>([]);
+  const [careerPlans, setCareerPlans] = useState<CareerPlanRecord[]>([]);
+  const [portfolio, setPortfolio] = useState<PortfolioRecord | null>(null);
+  const [applications, setApplications] = useState<JobApplicationRecord[]>([]);
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+
+  const [route, setRoute] = useState<AppRoute>('dashboard');
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [toast, setToast] = useState('');
+  const [bootError, setBootError] = useState('');
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('byte-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, (u) => {
+      setFbUser(u);
+      setAuthReady(true);
+      if (u) {
+        setEmailSessionActive(false);
+      } else if (!emailSessionActive) {
+        setProfile(null);
+        setResumes([]);
+        setActiveResume(null);
+      }
+    });
+  }, [emailSessionActive]);
+
+  const handleSignOut = async () => {
+    setEmailSessionActive(false);
+    await logOut();
+    setProfile(null);
+    setResumes([]);
+    setActiveResume(null);
+  };
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(''), 3200);
+  };
+
+  const loadWorkspace = async () => {
+    setBootError('');
+    try {
+      const [meRes, resRes, atsRes, mRes, clRes, cpRes, pfRes, appRes, nRes] = await Promise.all([
+        apiGet<{ user: UserProfile; favoriteTemplateIds: string[] }>('/api/me'),
+        apiGet<{ resumes: ResumeRecord[] }>('/api/resumes'),
+        apiGet<{ analyses: AtsAnalysisRecord[] }>('/api/ats'),
+        apiGet<{ matches: JobMatchRecord[] }>('/api/matches'),
+        apiGet<{ coverLetters: CoverLetterRecord[] }>('/api/cover-letters'),
+        apiGet<{ plans: CareerPlanRecord[] }>('/api/career/plans'),
+        apiGet<{ portfolio: PortfolioRecord | null }>('/api/portfolio'),
+        apiGet<{ applications: JobApplicationRecord[] }>('/api/applications'),
+        apiGet<{ notifications: NotificationRecord[] }>('/api/notifications'),
+      ]);
+      setProfile(meRes.user);
+      setFavoriteIds(meRes.favoriteTemplateIds);
+      setResumes(resRes.resumes);
+      if (!activeResume && resRes.resumes.length > 0) setActiveResume(resRes.resumes[0]);
+      setAnalyses(atsRes.analyses);
+      setMatches(mRes.matches);
+      setCoverLetters(clRes.coverLetters);
+      setCareerPlans(cpRes.plans);
+      setPortfolio(pfRes.portfolio);
+      setApplications(appRes.applications);
+      setNotifications(nRes.notifications);
+    } catch (err) {
+      setBootError(err instanceof Error ? err.message : 'Unable to load workspace.');
+    }
+  };
+
+  useEffect(() => {
+    if (fbUser || emailSessionActive) loadWorkspace();
+  }, [fbUser?.uid, emailSessionActive]);
+
+  const initialParams = new URLSearchParams(window.location.search);
+  const [authResetToken, setAuthResetToken] = useState<string | null>(() => initialParams.get('resetToken'));
+  const [authVerifyToken, setAuthVerifyToken] = useState<string | null>(() => initialParams.get('verifyToken'));
+
+  const clearAuthTokensFromUrl = () => {
+    setAuthResetToken(null);
+    setAuthVerifyToken(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('resetToken');
+    url.searchParams.delete('verifyToken');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+  };
+
+  if (!authReady) {
+    return <WorkspaceSkeleton label="Loading Skillvex…" />;
+  }
+
+  if (authResetToken || authVerifyToken || (!fbUser && !emailSessionActive)) {
+    return (
+      <AuthView
+        initialResetToken={authResetToken}
+        initialVerifyToken={authVerifyToken}
+        onClearAuthTokens={clearAuthTokensFromUrl}
+        onEmailAuthSuccess={(user, notice) => {
+          setProfile(user);
+          setEmailSessionActive(true);
+          if (notice) notify(notice);
+        }}
+      />
+    );
+  }
+
+  if (bootError) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#050714] text-slate-100 p-6">
+        <div className="max-w-md w-full text-center space-y-4 p-8 rounded-2xl sv-glass">
+          <h1 className="font-display text-xl font-semibold">Workspace could not load</h1>
+          <p className="text-sm text-slate-300">{bootError}</p>
+          <div className="flex justify-center gap-3">
+            <button
+              type="button"
+              onClick={loadWorkspace}
+              className="h-9 px-5 rounded-full sv-neon-btn text-white text-xs font-semibold cursor-pointer"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="h-9 px-4 rounded-full border border-indigo-300/25 text-xs cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return <WorkspaceSkeleton label="Syncing profile…" />;
+  }
+
+  if (!profile.onboardingCompleted) {
+    return (
+      <OnboardingWizard
+        user={profile}
+        onComplete={async (patch) => {
+          const res = await apiPut<{ user: UserProfile }>('/api/me', patch);
+          setProfile(res.user);
+        }}
+      />
+    );
+  }
+
+  const createResume = async (fromProfile = true) => {
+    try {
+      const data = createEmptyResumeData(
+        fromProfile
+          ? {
+              fullName: profile.fullName,
+              email: profile.email,
+              headline: profile.targetJobTitle,
+              skills: profile.skills,
+              summary: profile.careerGoals,
+              education: profile.education,
+            }
+          : undefined,
+      );
+      const res = await apiPost<{ resume: ResumeRecord }>('/api/resumes', {
+        title: fromProfile && profile.targetJobTitle ? `${profile.targetJobTitle} Resume` : 'Untitled Resume',
+        templateId: 'tpl-0001',
+        data,
+        style: DEFAULT_RESUME_STYLE,
+        sectionOrder: DEFAULT_SECTION_ORDER,
+      });
+      setResumes((prev) => [res.resume, ...prev]);
+      setActiveResume(res.resume);
+      setRoute('editor');
+      notify('Resume created.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to create resume.');
+    }
+  };
+
+  const duplicateResume = async (id: string) => {
+    try {
+      const res = await apiPost<{ resume: ResumeRecord }>(`/api/resumes/${id}/duplicate`, {});
+      setResumes((prev) => [res.resume, ...prev]);
+      notify('Resume duplicated.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to duplicate resume.');
+    }
+  };
+
+  const deleteResume = async (id: string) => {
+    try {
+      await apiDelete(`/api/resumes/${id}`);
+      const next = resumes.filter((r) => r.id !== id);
+      setResumes(next);
+      if (activeResume?.id === id) setActiveResume(next[0] ?? null);
+      notify('Resume deleted.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to delete resume.');
+    }
+  };
+
+  const toggleFavorite = async (id: string) => {
+    try {
+      const res = await apiPost<{ favoriteTemplateIds: string[] }>(`/api/templates/${id}/favorite`, {});
+      setFavoriteIds(res.favoriteTemplateIds);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to update favorite.');
+    }
+  };
+
+  const applyTemplate = async (template: ResumeTemplate) => {
+    if (!activeResume) {
+      const data = createEmptyResumeData({
+        fullName: profile.fullName,
+        email: profile.email,
+        headline: profile.targetJobTitle,
+        skills: profile.skills,
+      });
+      const res = await apiPost<{ resume: ResumeRecord }>('/api/resumes', {
+        title: `${template.name} Resume`,
+        templateId: template.id,
+        data,
+        style: {
+          ...DEFAULT_RESUME_STYLE,
+          accentColor: template.accentColor,
+          fontFamily: template.fontFamily,
+          density: template.density,
+        },
+        sectionOrder: DEFAULT_SECTION_ORDER,
+      });
+      setResumes((prev) => [res.resume, ...prev]);
+      setActiveResume(res.resume);
+      setRoute('editor');
+      notify(`Started resume with ${template.name}.`);
+      return;
+    }
+
+    const updatedStyle = {
+      ...activeResume.style,
+      accentColor: template.accentColor,
+      fontFamily: template.fontFamily,
+      density: template.density,
+    };
+    const res = await apiPut<{ resume: ResumeRecord }>(`/api/resumes/${activeResume.id}`, {
+      templateId: template.id,
+      style: updatedStyle,
+    });
+    setActiveResume(res.resume);
+    setResumes((prev) => prev.map((r) => (r.id === res.resume.id ? res.resume : r)));
+    setRoute('editor');
+    notify(`Applied ${template.name}.`);
+  };
+
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
+  const navItems: { id: AppRoute; label: string; icon: typeof LayoutDashboard }[] = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'editor', label: 'Resume Editor', icon: FileText },
+    { id: 'templates', label: 'Templates', icon: LayoutTemplate },
+    { id: 'ats', label: 'ATS Analyzer', icon: FileSearch },
+    { id: 'matcher', label: 'Job Matcher', icon: Target },
+    { id: 'cover-letters', label: 'Cover Letters', icon: Mail },
+    { id: 'career', label: 'Career Assistant', icon: Compass },
+    { id: 'portfolio', label: 'Portfolio', icon: Globe },
+    { id: 'tracker', label: 'Job Tracker', icon: Briefcase },
+    { id: 'notifications', label: unreadCount ? `Alerts (${unreadCount})` : 'Alerts', icon: Bell },
+    { id: 'settings', label: 'Settings', icon: Settings },
+    ...(profile.role === 'admin' ? [{ id: 'admin' as AppRoute, label: 'Admin', icon: Shield }] : []),
+  ];
+
+  const activeNavLabel = navItems.find((n) => n.id === route)?.label ?? route.replace('-', ' ');
+  const userInitial = (profile.fullName || profile.email || 'U').trim().charAt(0).toUpperCase();
+
+  const SidebarContent = (
+    <div className="flex flex-col h-full justify-between p-4 relative overflow-hidden">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-12 bottom-16 w-40 h-56 rounded-full bg-indigo-500/20 blur-3xl hidden dark:block sv-ambient-orb-slow"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -left-12 -bottom-10 w-44 h-44 rounded-full bg-fuchsia-500/25 blur-3xl hidden dark:block sv-ambient-orb"
+      />
+
+      <div className="relative z-10 space-y-6">
+        <div className="flex items-center gap-3 px-2 pt-1">
+          <motion.div
+            whileHover={{ rotate: 8, scale: 1.06 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+            className="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 via-violet-600 to-blue-500 flex items-center justify-center shrink-0 sv-brand-glow"
+          >
+            <Layers className="w-5 h-5 text-white" />
+          </motion.div>
+          <div className="min-w-0">
+            <span className="font-display text-base font-bold tracking-tight whitespace-nowrap block leading-tight text-slate-900 dark:text-white">
+              Skillvex
+            </span>
+            <span className="text-[11px] text-slate-500 dark:text-indigo-200/70 whitespace-nowrap block leading-tight">
+              AI Career Studio
+            </span>
+          </div>
+        </div>
+
+        <nav className="space-y-1">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = route === item.id;
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                whileHover={{ x: 2 }}
+                whileTap={{ scale: 0.98 }}
+                transition={{ duration: 0.14 }}
+                onClick={() => {
+                  setRoute(item.id);
+                  setMobileMenu(false);
+                }}
+                className={`relative w-full h-10 px-3.5 rounded-xl text-[13px] font-medium flex items-center gap-3 transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'text-white'
+                    : 'text-slate-600 dark:text-slate-300/85 hover:bg-slate-100 dark:hover:bg-white/[0.06] hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="sv-active-nav"
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    className="absolute inset-0 rounded-xl sv-nav-active -z-0"
+                  />
+                )}
+                <Icon className={`relative z-10 w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-500 dark:text-slate-400'}`} />
+                <span className="relative z-10">{item.label}</span>
+              </motion.button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="relative z-10 mt-4 p-3 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-400/20 space-y-2.5 backdrop-blur-md">
+        <div className="flex items-center gap-2.5">
+          {profile.photoUrl ? (
+            <img
+              src={profile.photoUrl}
+              alt={profile.fullName || 'User avatar'}
+              referrerPolicy="no-referrer"
+              className="w-9 h-9 rounded-full object-cover bg-slate-800 shrink-0 ring-2 ring-violet-500/40"
+            />
+          ) : (
+            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white font-display font-semibold text-sm flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.45)]">
+              {userInitial}
+            </div>
+          )}
+          <div className="min-w-0">
+            <p className="text-xs font-semibold truncate text-slate-900 dark:text-white">
+              {profile.fullName || 'User'}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{profile.email}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="w-full h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/15 bg-white/70 dark:bg-white/[0.04] hover:bg-slate-200/70 dark:hover:bg-white/[0.09] text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-colors cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>Sign out</span>
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen flex bg-[#F4F6FB] dark:bg-[#050714] text-slate-900 dark:text-slate-100 relative overflow-x-clip">
+      {/* Subtle animated cosmic backdrop orbs (dark mode only) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed top-[-10%] right-[8%] w-96 h-96 rounded-full bg-violet-600/12 blur-[120px] hidden dark:block sv-ambient-orb"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed bottom-[-12%] left-[20%] w-[28rem] h-[28rem] rounded-full bg-sky-500/10 blur-[130px] hidden dark:block sv-ambient-orb-slow"
+      />
+
+      {/* Desktop Floating Glass Sidebar */}
+      <aside className="no-print hidden lg:block w-64 shrink-0 p-3 sticky top-0 h-screen z-20">
+        <div className="h-full rounded-2xl bg-white dark:bg-transparent dark:sv-sidebar-ambient border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_0_40px_-15px_rgba(124,58,237,0.4)] overflow-hidden">
+          {SidebarContent}
+        </div>
+      </aside>
+
+      {/* Mobile Drawer */}
+      <AnimatePresence>
+        {mobileMenu && (
+          <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+            <motion.div
+              initial={{ x: -270, opacity: 0.9 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -270, opacity: 0.9 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+              className="w-64 bg-white dark:bg-transparent dark:sv-sidebar-ambient h-full border-r border-slate-200 dark:border-indigo-400/20 shadow-2xl"
+            >
+              {SidebarContent}
+            </motion.div>
+            <motion.button
+              type="button"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              aria-label="Close navigation"
+              onClick={() => setMobileMenu(false)}
+              className="flex-1 bg-black/60 backdrop-blur-xs"
+            />
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Main */}
+      <div className="flex-1 flex flex-col min-w-0 relative z-10">
+        <header className="no-print h-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200/80 dark:border-indigo-400/15 bg-white/80 dark:bg-[#070A1A]/75 backdrop-blur-xl sticky top-0 z-30 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenu(true)}
+              aria-label="Open menu"
+              className="lg:hidden p-1.5 rounded-lg text-slate-500 dark:text-slate-300 cursor-pointer"
+            >
+              {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+            <Home className="w-4 h-4 text-violet-500 dark:text-violet-400 shrink-0" />
+            <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-2">
+              <span className="font-medium text-slate-700 dark:text-slate-200">Skillvex</span>
+              <span className="text-slate-400 dark:text-slate-600">/</span>
+              <span className="capitalize text-slate-600 dark:text-slate-300">{activeNavLabel}</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label="Toggle theme"
+              className="h-9 px-3 rounded-full border border-slate-200 dark:border-indigo-400/25 bg-white/70 dark:bg-white/[0.04] hover:dark:bg-white/[0.09] flex items-center gap-1.5 text-slate-600 dark:text-slate-200 transition-colors cursor-pointer"
+            >
+              <Sun className={`w-3.5 h-3.5 transition-transform duration-300 ${!darkMode ? 'text-amber-500 rotate-0 scale-110' : 'text-slate-400 -rotate-45 scale-90'}`} />
+              <span className="text-slate-300 dark:text-slate-600 text-[10px]">/</span>
+              <Moon className={`w-3.5 h-3.5 transition-transform duration-300 ${darkMode ? 'text-violet-300 rotate-0 scale-110' : 'text-slate-400 rotate-45 scale-90'}`} />
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.92 }}
+              onClick={() => setRoute('notifications')}
+              aria-label="Open notifications"
+              className="relative h-9 w-9 rounded-full border border-slate-200 dark:border-indigo-400/25 bg-white/70 dark:bg-white/[0.04] hover:dark:bg-white/[0.09] flex items-center justify-center text-slate-600 dark:text-slate-200 transition-colors cursor-pointer"
+            >
+              <Bell className={`w-4 h-4 ${unreadCount > 0 ? 'sv-bell-alert' : ''}`} />
+              {unreadCount > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center shadow-[0_0_10px_rgba(244,63,94,0.65)]"
+                >
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </motion.span>
+              )}
+            </motion.button>
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
+              onClick={() => createResume(true)}
+              className="h-9 px-4 rounded-full sv-neon-btn text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New Resume</span>
+            </motion.button>
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={route}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            >
+          {route === 'dashboard' && (
+            <DashboardView
+              user={profile}
+              resumes={resumes}
+              analyses={analyses}
+              matches={matches}
+              applications={applications}
+              favoritesCount={favoriteIds.length}
+              onNavigate={setRoute}
+              onCreateResume={createResume}
+              onOpenResume={(r) => {
+                setActiveResume(r);
+                setRoute('editor');
+              }}
+              onDuplicateResume={duplicateResume}
+              onDeleteResume={deleteResume}
+            />
+          )}
+
+          {route === 'editor' && (
+            activeResume ? (
+              <ResumeEditorView
+                resume={activeResume}
+                onChange={(updated) => {
+                  setActiveResume(updated);
+                  setResumes((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+                }}
+                onOpenTemplates={() => setRoute('templates')}
+                onNotify={notify}
+              />
+            ) : (
+              <div className="p-12 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] text-center space-y-4">
+                <FileText className="w-8 h-8 mx-auto text-slate-400" />
+                <div className="space-y-1">
+                  <h2 className="font-display text-lg font-semibold">No active resume selected</h2>
+                  <p className="text-sm text-slate-500">Create a resume to open the live editor and export tools.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => createResume(true)}
+                  className="h-9 px-4 rounded-lg sv-neon-btn text-white text-xs font-medium cursor-pointer"
+                >
+                  Create Resume
+                </button>
+              </div>
+            )
+          )}
+
+          {route === 'templates' && (
+            <TemplatesView
+              favoriteIds={favoriteIds}
+              onToggleFavorite={toggleFavorite}
+              onApplyTemplate={applyTemplate}
+              activeTemplateId={activeResume?.templateId}
+            />
+          )}
+
+          {route === 'ats' && (
+            <AtsView
+              resumes={resumes}
+              analyses={analyses}
+              onNewAnalysis={(a) => setAnalyses((prev) => [a, ...prev])}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'matcher' && (
+            <JobMatcherView
+              resumes={resumes}
+              matches={matches}
+              onNewMatch={(m) => setMatches((prev) => [m, ...prev])}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'cover-letters' && (
+            <CoverLettersView
+              resumes={resumes}
+              coverLetters={coverLetters}
+              onRefresh={async () => {
+                const res = await apiGet<{ coverLetters: CoverLetterRecord[] }>('/api/cover-letters');
+                setCoverLetters(res.coverLetters);
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'career' && (
+            <CareerAssistantView
+              user={profile}
+              plans={careerPlans}
+              onNewPlan={(p) => setCareerPlans((prev) => [p, ...prev])}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'portfolio' && (
+            <PortfolioView
+              user={profile}
+              portfolio={portfolio}
+              onSave={setPortfolio}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'tracker' && (
+            <TrackerView
+              applications={applications}
+              onRefresh={async () => {
+                const res = await apiGet<{ applications: JobApplicationRecord[] }>('/api/applications');
+                setApplications(res.applications);
+              }}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'notifications' && (
+            <NotificationsView
+              notifications={notifications}
+              onRefresh={async () => {
+                const res = await apiGet<{ notifications: NotificationRecord[] }>('/api/notifications');
+                setNotifications(res.notifications);
+              }}
+            />
+          )}
+
+          {route === 'settings' && (
+            <SettingsView
+              user={profile}
+              onSave={setProfile}
+              darkMode={darkMode}
+              onToggleTheme={() => setDarkMode((d) => !d)}
+              onNotify={notify}
+            />
+          )}
+
+          {route === 'admin' && profile.role === 'admin' && (
+            <AdminView currentUserId={profile.id} onNotify={notify} />
+          )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.2 }}
+            className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#0B0F24]/95 backdrop-blur-xl text-white text-xs font-medium border border-violet-400/35 shadow-[0_0_30px_rgba(124,58,237,0.45)]"
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
