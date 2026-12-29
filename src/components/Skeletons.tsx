@@ -90,13 +90,7 @@ export function WorkspaceSkeleton({ label = 'Loading Skillvex…' }: { label?: s
       <aside className="hidden lg:block w-64 shrink-0 p-3 sticky top-0 h-screen">
         <div className="h-full rounded-2xl bg-white dark:bg-[#0B0F24]/80 border border-slate-200 dark:border-indigo-400/20 p-4 flex flex-col justify-between">
           <div className="space-y-6">
-            <div className="flex items-center gap-3 px-2 pt-1">
-              <SkeletonBlock className="w-10 h-10 rounded-xl shrink-0" />
-              <div className="space-y-1.5 flex-1">
-                <SkeletonBlock className="h-4 w-24" />
-                <SkeletonBlock className="h-2.5 w-16" />
-              </div>
-            </div>
+            <SkeletonBlock className="h-24 w-full rounded-2xl" />
             <div className="space-y-2">
               {Array.from({ length: 9 }).map((_, i) => (
                 <SkeletonBlock key={i} className="h-9 w-full rounded-xl" />

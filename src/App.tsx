@@ -8,7 +8,6 @@ import {
   FileText,
   Globe,
   Home,
-  Layers,
   LayoutDashboard,
   LayoutTemplate,
   LogOut,
@@ -365,23 +364,17 @@ function StudioApp() {
       />
 
       <div className="relative z-10 space-y-6">
-        <div className="flex items-center gap-3 px-2 pt-1">
-          <motion.div
-            whileHover={{ rotate: 8, scale: 1.06 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 18 }}
-            className="w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 via-violet-600 to-blue-500 flex items-center justify-center shrink-0 sv-brand-glow"
-          >
-            <Layers className="w-5 h-5 text-white" />
-          </motion.div>
-          <div className="min-w-0">
-            <span className="font-display text-base font-bold tracking-tight whitespace-nowrap block leading-tight text-slate-900 dark:text-white">
-              Skillvex
-            </span>
-            <span className="text-[11px] text-slate-500 dark:text-indigo-200/70 whitespace-nowrap block leading-tight">
-              AI Career Studio
-            </span>
-          </div>
-        </div>
+        <motion.div
+          whileHover={{ scale: 1.02 }}
+          transition={{ type: 'spring', stiffness: 360, damping: 22 }}
+          className="w-full h-24 rounded-2xl bg-white border border-slate-200/90 dark:border-teal-300/30 shadow-sm dark:shadow-[0_0_26px_-6px_rgba(45,212,191,0.45)] flex items-center justify-center p-1 overflow-hidden sv-brand-glow"
+        >
+          <img
+            src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
+            alt="Skillvex"
+            className="w-full h-full object-contain"
+          />
+        </motion.div>
 
         <nav className="space-y-1">
           {navItems.map((item) => {
@@ -509,8 +502,15 @@ function StudioApp() {
             >
               {mobileMenu ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
-            <Home className="w-4 h-4 text-violet-500 dark:text-violet-400 shrink-0" />
+            <Home className="w-4 h-4 text-violet-500 dark:text-violet-400 shrink-0 hidden sm:block" />
             <p className="text-xs sm:text-[13px] text-slate-500 dark:text-slate-400 truncate flex items-center gap-2">
+              <span className="w-6 h-6 rounded-md bg-white border border-slate-200 dark:border-white/25 overflow-hidden flex items-center justify-center shrink-0 shadow-sm">
+                <img
+                  src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
+                  alt="Skillvex"
+                  className="w-full h-full object-contain"
+                />
+              </span>
               <span className="font-medium text-slate-700 dark:text-slate-200">Skillvex</span>
               <span className="text-slate-400 dark:text-slate-600">/</span>
               <span className="capitalize text-slate-600 dark:text-slate-300">{activeNavLabel}</span>

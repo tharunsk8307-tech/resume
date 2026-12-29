@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, ArrowRight, ArrowLeft, CheckCircle2, Mail, ShieldCheck, Layers, AlertTriangle } from 'lucide-react';
+import { Eye, EyeOff, ArrowRight, ArrowLeft, CheckCircle2, Mail, ShieldCheck, AlertTriangle } from 'lucide-react';
 import {
   registerWithEmail,
   requestPasswordReset,
@@ -266,18 +266,19 @@ export function AuthView({
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 flex items-center gap-3"
+          className="relative z-10 flex items-center"
         >
           <motion.div
-            whileHover={{ rotate: -6, scale: 1.08 }}
-            transition={{ type: 'spring', stiffness: 400, damping: 18 }}
-            className="sv-brand-glow w-10 h-10 rounded-xl bg-gradient-to-br from-fuchsia-500 via-violet-600 to-blue-500 flex items-center justify-center shadow-[0_0_20px_rgba(139,92,246,0.55)]"
+            whileHover={{ scale: 1.05 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 20 }}
+            className="sv-brand-glow w-28 h-28 rounded-3xl bg-white p-1.5 flex items-center justify-center overflow-hidden ring-1 ring-white/40 shadow-[0_14px_40px_-8px_rgba(45,212,191,0.5)]"
           >
-            <Layers className="w-5 h-5 text-white" />
+            <img
+              src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
+              alt="Skillvex"
+              className="w-full h-full object-contain"
+            />
           </motion.div>
-          <span className="font-display text-xl font-bold tracking-tight text-white">
-            Skillvex
-          </span>
         </motion.div>
 
         <motion.div
@@ -335,13 +336,14 @@ export function AuthView({
           transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           className="relative z-10 w-full max-w-md space-y-8 p-7 sm:p-8 rounded-2xl sv-glass"
         >
-          <div className="flex lg:hidden items-center gap-2.5">
-            <div className="sv-brand-glow w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-500 via-violet-600 to-blue-500 flex items-center justify-center shadow-[0_0_18px_rgba(139,92,246,0.5)]">
-              <Layers className="w-4 h-4 text-white" />
+          <div className="flex lg:hidden justify-center">
+            <div className="sv-brand-glow w-24 h-24 rounded-2xl bg-white p-1.5 flex items-center justify-center overflow-hidden ring-1 ring-white/30 shadow-[0_10px_28px_-6px_rgba(45,212,191,0.45)]">
+              <img
+                src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
+                alt="Skillvex"
+                className="w-full h-full object-contain"
+              />
             </div>
-            <span className="font-display text-base font-bold text-white">
-              Skillvex
-            </span>
           </div>
 
           <AnimatePresence mode="wait">
