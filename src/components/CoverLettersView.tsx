@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Download, Trash2 } from 'lucide-react';
 import { apiDelete, apiPost, apiPut } from '../lib/api.ts';
 import { exportCoverLetterToDocx, exportCoverLetterToPdf } from '../lib/exportDocs.ts';
@@ -84,7 +85,7 @@ export function CoverLettersView({
 
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-5 space-y-5">
-          <div className="p-5 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] space-y-3">
+          <div className="sv-card-hover p-5 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] space-y-3">
             <h2 className="font-display text-sm font-semibold">Generate new draft</h2>
             <input
               value={company}
@@ -98,7 +99,7 @@ export function CoverLettersView({
               placeholder="Target job title"
               className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 value={style}
                 onChange={(e) => setStyle(e.target.value)}
@@ -169,48 +170,63 @@ export function CoverLettersView({
           </div>
         </div>
 
-        <div className="lg:col-span-7 p-6 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] space-y-4">
-          {selected ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display text-base font-semibold">{selected.title}</h2>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={saveEdit}
-                    className="h-8 px-3 rounded-lg sv-neon-btn text-white text-xs font-medium cursor-pointer"
-                  >
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exportCoverLetterToPdf(selected.title, draft)}
-                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/20 text-xs font-medium flex items-center gap-1 cursor-pointer"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    <span>PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => exportCoverLetterToDocx(selected.title, draft)}
-                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/20 text-xs font-medium cursor-pointer"
-                  >
-                    DOCX
-                  </button>
+        <div className="sv-card-hover lg:col-span-7 p-5 sm:p-6 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] space-y-4">
+          <AnimatePresence mode="wait">
+            {selected ? (
+              <motion.div
+                key={selected.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.22 }}
+                className="space-y-4"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h2 className="font-display text-base font-semibold truncate">{selected.title}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={saveEdit}
+                      className="h-8 px-3 rounded-lg sv-neon-btn text-white text-xs font-medium cursor-pointer"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportCoverLetterToPdf(selected.title, draft)}
+                      className="h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/20 text-xs font-medium flex items-center gap-1 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>PDF</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => exportCoverLetterToDocx(selected.title, draft)}
+                      className="h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/20 text-xs font-medium cursor-pointer"
+                    >
+                      DOCX
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <textarea
-                rows={18}
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                className="w-full p-4 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-sm leading-relaxed"
-              />
-            </>
-          ) : (
-            <div className="h-80 flex items-center justify-center text-sm text-slate-500">
-              Generate or select a cover letter to edit and export.
-            </div>
-          )}
+                <textarea
+                  rows={16}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  className="w-full p-4 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-sm leading-relaxed"
+                />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="empty-cl"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="h-72 flex items-center justify-center text-sm text-slate-500 text-center px-4"
+              >
+                Generate or select a cover letter to edit and export.
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </div>

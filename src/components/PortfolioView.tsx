@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { apiPut } from '../lib/api.ts';
 import type { PortfolioContent, PortfolioRecord, UserProfile } from '../shared/types.ts';
@@ -125,7 +126,7 @@ export function PortfolioView({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               value={content.displayName}
               onChange={(e) => setContent((c) => ({ ...c, displayName: e.target.value }))}
@@ -245,8 +246,12 @@ export function PortfolioView({
         </div>
 
         {/* Live Preview */}
-        <div
-          className={`lg:col-span-6 rounded-xl border p-8 space-y-8 ${
+        <motion.div
+          key={theme}
+          initial={{ opacity: 0.7, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className={`sv-card-hover lg:col-span-6 rounded-xl border p-5 sm:p-8 space-y-8 transition-colors ${
             theme === 'midnight'
               ? 'bg-[#090E1C] border-slate-800 text-slate-100'
               : 'bg-white border-slate-200 text-slate-900'
@@ -288,7 +293,7 @@ export function PortfolioView({
               <p className="text-xs leading-relaxed opacity-85">{content.skills.join(' · ')}</p>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     </div>
   );

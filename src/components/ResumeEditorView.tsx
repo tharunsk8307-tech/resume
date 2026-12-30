@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import QRCode from 'qrcode';
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   Download,
   FileUp,
@@ -9,6 +11,7 @@ import {
   LayoutTemplate,
   Plus,
   Printer,
+  RotateCcw,
   Share2,
   Trash2,
   Upload,
@@ -59,6 +62,8 @@ export function ResumeEditorView({
   // Modals
   const [showVersions, setShowVersions] = useState(false);
   const [versions, setVersions] = useState<ResumeVersionRecord[]>([]);
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [backupBeforeRestore, setBackupBeforeRestore] = useState(true);
   const [versionLabel, setVersionLabel] = useState('');
 
   const [showShare, setShowShare] = useState(false);
@@ -157,9 +162,43 @@ export function ResumeEditorView({
     try {
       const res = await apiGet<{ versions: ResumeVersionRecord[] }>(`/api/resumes/${resume.id}/versions`);
       setVersions(res.versions);
+      if (res.versions.length > 0 && !selectedVersionId) {
+        setSelectedVersionId(res.versions[0].id);
+      }
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Failed to load version history.');
     }
+  };
+
+  const countVersionDiffs = (v: ResumeVersionRecord): number => {
+    let changes = 0;
+    if (v.data.personal.fullName !== data.personal.fullName) changes += 1;
+    if (v.data.personal.headline !== data.personal.headline) changes += 1;
+    if (v.data.summary !== data.summary) changes += 1;
+    if (JSON.stringify(v.data.experience) !== JSON.stringify(data.experience)) changes += 1;
+    if (JSON.stringify(v.data.education) !== JSON.stringify(data.education)) changes += 1;
+    if (JSON.stringify(v.data.projects) !== JSON.stringify(data.projects)) changes += 1;
+    if (JSON.stringify(v.data.technicalSkills) !== JSON.stringify(data.technicalSkills)) changes += 1;
+    if (JSON.stringify(v.style) !== JSON.stringify(style)) changes += 1;
+    if (JSON.stringify(v.sectionOrder) !== JSON.stringify(order)) changes += 1;
+    return changes;
+  };
+
+  const restoreVersion = async (v: ResumeVersionRecord) => {
+    if (backupBeforeRestore) {
+      try {
+        await apiPost(`/api/resumes/${resume.id}/versions`, {
+          label: `Auto-backup before restoring "${v.versionLabel}"`,
+        });
+      } catch {
+        // Proceed with restore even if auto-backup fails
+      }
+    }
+    setData(v.data);
+    setStyle(v.style);
+    setOrder(v.sectionOrder);
+    setShowVersions(false);
+    onNotify(`Restored "${v.versionLabel}".`);
   };
 
   const saveSnapshot = async () => {
@@ -1227,92 +1266,305 @@ export function ResumeEditorView({
         </div>
       )}
 
-      {/* Version History Modal */}
-      {showVersions && (
-        <div className="no-print fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-lg rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-semibold">Version history</h3>
-              <button type="button" onClick={() => setShowVersions(false)} className="p-1 text-slate-400 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex gap-2">
-              <input
-                value={versionLabel}
-                onChange={(e) => setVersionLabel(e.target.value)}
-                placeholder="Snapshot label (e.g. Tailored for Stripe)"
-                className="flex-1 h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
-              />
-              <button
-                type="button"
-                onClick={saveSnapshot}
-                className="h-9 px-4 rounded-lg sv-neon-btn text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+      {/* Version History & Side-by-Side Comparison Modal */}
+      <AnimatePresence>
+        {showVersions && (() => {
+          const selectedVersion = versions.find((v) => v.id === selectedVersionId) ?? versions[0] ?? null;
+          const addedSkills = selectedVersion
+            ? data.technicalSkills.filter((s) => !selectedVersion.data.technicalSkills.includes(s))
+            : [];
+          const removedSkills = selectedVersion
+            ? selectedVersion.data.technicalSkills.filter((s) => !data.technicalSkills.includes(s))
+            : [];
+          const summaryChanged = selectedVersion ? selectedVersion.data.summary !== data.summary : false;
+          const headlineChanged = selectedVersion
+            ? selectedVersion.data.personal.headline !== data.personal.headline
+            : false;
+          const expChanged = selectedVersion
+            ? JSON.stringify(selectedVersion.data.experience) !== JSON.stringify(data.experience)
+            : false;
+          const styleChanged = selectedVersion
+            ? JSON.stringify(selectedVersion.style) !== JSON.stringify(style)
+            : false;
+          const orderChanged = selectedVersion
+            ? JSON.stringify(selectedVersion.sectionOrder) !== JSON.stringify(order)
+            : false;
+
+          return (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={() => setShowVersions(false)}
+              className="no-print fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.97, y: 8 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-5xl max-h-[90vh] rounded-2xl bg-white dark:bg-[#0B0F24]/95 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-2xl dark:shadow-[0_16px_50px_-16px_rgba(124,58,237,0.5)] overflow-hidden flex flex-col"
               >
-                Save snapshot
-              </button>
-            </div>
-            <div className="space-y-2 max-h-72 overflow-y-auto">
-              {versions.map((v) => (
-                <div
-                  key={v.id}
-                  className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-indigo-400/18"
-                >
-                  <div>
-                    <p className="text-xs font-medium">{v.versionLabel}</p>
-                    <p className="text-[11px] text-slate-500 tabular-nums">
-                      {new Date(v.createdAt).toLocaleString()}
-                    </p>
+                <div className="px-5 py-4 border-b border-slate-200 dark:border-indigo-400/18 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ArrowLeftRight className="w-4 h-4 text-violet-400 shrink-0" />
+                    <h3 className="font-display text-base font-semibold truncate">
+                      Version history & compare
+                    </h3>
                   </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setData(v.data);
-                      setStyle(v.style);
-                      setOrder(v.sectionOrder);
-                      setShowVersions(false);
-                      onNotify(`Restored "${v.versionLabel}".`);
-                    }}
-                    className="text-xs font-medium text-violet-600 dark:text-violet-300 cursor-pointer"
+                    onClick={() => setShowVersions(false)}
+                    aria-label="Close version history"
+                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
-                    Restore
+                    <X className="w-4 h-4" />
                   </button>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+
+                <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-white/[0.06] flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={versionLabel}
+                    onChange={(e) => setVersionLabel(e.target.value)}
+                    placeholder="Snapshot label (e.g. Tailored for Stripe)"
+                    className="flex-1 h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={saveSnapshot}
+                    className="h-9 px-4 rounded-lg sv-neon-btn text-white text-xs font-medium cursor-pointer whitespace-nowrap"
+                  >
+                    Save snapshot
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto grid lg:grid-cols-12 min-h-0">
+                  {/* Snapshot list */}
+                  <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-100 dark:border-white/[0.06] p-4 space-y-2 max-h-60 lg:max-h-none overflow-y-auto">
+                    {versions.length === 0 ? (
+                      <p className="text-xs text-slate-500 py-6 text-center">
+                        No snapshots saved yet. Save one above to compare edits over time.
+                      </p>
+                    ) : (
+                      versions.map((v) => {
+                        const isSelected = selectedVersion?.id === v.id;
+                        const diffCount = countVersionDiffs(v);
+                        return (
+                          <button
+                            key={v.id}
+                            type="button"
+                            onClick={() => setSelectedVersionId(v.id)}
+                            className={`w-full text-left p-3 rounded-xl border transition-all cursor-pointer space-y-1 ${
+                              isSelected
+                                ? 'border-violet-500 bg-violet-500/10 dark:bg-violet-500/15'
+                                : 'border-slate-200 dark:border-indigo-400/15 hover:bg-slate-50 dark:hover:bg-white/[0.04]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold truncate">{v.versionLabel}</p>
+                              <span
+                                className={`text-[10px] px-1.5 py-0.5 rounded-full tabular-nums shrink-0 ${
+                                  diffCount === 0
+                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300'
+                                    : 'bg-amber-500/15 text-amber-600 dark:text-amber-300'
+                                }`}
+                              >
+                                {diffCount === 0 ? 'Match' : `${diffCount} diff`}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 tabular-nums">
+                              {new Date(v.createdAt).toLocaleString()}
+                            </p>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Side-by-side comparison pane */}
+                  <div className="lg:col-span-8 p-4 sm:p-5 space-y-4 overflow-y-auto">
+                    {selectedVersion ? (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold truncate">
+                              Comparing <span className="text-violet-500 dark:text-violet-300">{selectedVersion.versionLabel}</span> vs Current draft
+                            </p>
+                            <label className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={backupBeforeRestore}
+                                onChange={(e) => setBackupBeforeRestore(e.target.checked)}
+                              />
+                              <span>Auto-backup current draft before restoring</span>
+                            </label>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => restoreVersion(selectedVersion)}
+                            className="h-9 px-4 rounded-full sv-neon-btn text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Restore this version</span>
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          {/* Headline */}
+                          <div className={`p-3 rounded-xl border ${headlineChanged ? 'border-amber-400/40 bg-amber-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Snapshot headline</p>
+                            <p className="font-medium break-words">{selectedVersion.data.personal.headline || '—'}</p>
+                          </div>
+                          <div className={`p-3 rounded-xl border ${headlineChanged ? 'border-violet-400/40 bg-violet-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Current headline</p>
+                            <p className="font-medium break-words">{data.personal.headline || '—'}</p>
+                          </div>
+
+                          {/* Summary */}
+                          <div className={`p-3 rounded-xl border ${summaryChanged ? 'border-amber-400/40 bg-amber-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Snapshot summary</p>
+                            <p className="leading-relaxed text-slate-600 dark:text-slate-300 whitespace-pre-wrap">
+                              {selectedVersion.data.summary || 'Empty'}
+                            </p>
+                          </div>
+                          <div className={`p-3 rounded-xl border ${summaryChanged ? 'border-violet-400/40 bg-violet-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Current summary</p>
+                            <p className="leading-relaxed text-slate-600 dark:text-slate-300 whitespace-pre-wrap">
+                              {data.summary || 'Empty'}
+                            </p>
+                          </div>
+
+                          {/* Experience & Counts */}
+                          <div className={`p-3 rounded-xl border ${expChanged ? 'border-amber-400/40 bg-amber-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Snapshot sections</p>
+                            <p className="tabular-nums text-slate-600 dark:text-slate-300">
+                              {selectedVersion.data.experience.length} experience · {selectedVersion.data.education.length} education · {selectedVersion.data.projects.length} projects
+                            </p>
+                            {selectedVersion.data.experience.length > 0 && (
+                              <ul className="mt-1.5 space-y-0.5 text-[11px] text-slate-500">
+                                {selectedVersion.data.experience.map((ex, i) => (
+                                  <li key={i} className="truncate">• {ex.role || 'Role'} @ {ex.company || 'Company'}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                          <div className={`p-3 rounded-xl border ${expChanged ? 'border-violet-400/40 bg-violet-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Current sections</p>
+                            <p className="tabular-nums text-slate-600 dark:text-slate-300">
+                              {data.experience.length} experience · {data.education.length} education · {data.projects.length} projects
+                            </p>
+                            {data.experience.length > 0 && (
+                              <ul className="mt-1.5 space-y-0.5 text-[11px] text-slate-500">
+                                {data.experience.map((ex, i) => (
+                                  <li key={i} className="truncate">• {ex.role || 'Role'} @ {ex.company || 'Company'}</li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+
+                          {/* Style & Order */}
+                          <div className={`p-3 rounded-xl border ${styleChanged || orderChanged ? 'border-amber-400/40 bg-amber-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Snapshot design</p>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                                style={{ backgroundColor: selectedVersion.style.accentColor }}
+                              />
+                              <span className="truncate">{selectedVersion.style.fontFamily} · {selectedVersion.style.density}</span>
+                            </div>
+                          </div>
+                          <div className={`p-3 rounded-xl border ${styleChanged || orderChanged ? 'border-violet-400/40 bg-violet-500/5' : 'border-slate-200 dark:border-indigo-400/15'}`}>
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 mb-1">Current design</p>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className="w-3.5 h-3.5 rounded-full border border-white/30 shrink-0"
+                                style={{ backgroundColor: style.accentColor }}
+                              />
+                              <span className="truncate">{style.fontFamily} · {style.density}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Skills diff */}
+                        {(addedSkills.length > 0 || removedSkills.length > 0) && (
+                          <div className="p-3 rounded-xl border border-slate-200 dark:border-indigo-400/18 space-y-2 text-xs">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400">
+                              Technical skills changes (since snapshot)
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {addedSkills.map((s) => (
+                                <span key={`add-${s}`} className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[11px]">
+                                  + {s}
+                                </span>
+                              ))}
+                              {removedSkills.map((s) => (
+                                <span key={`rem-${s}`} className="px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[11px]">
+                                  − {s}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="h-48 flex items-center justify-center text-xs text-slate-500">
+                        Select a snapshot to compare against your current draft.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          );
+        })()}
+      </AnimatePresence>
 
       {/* Share Modal */}
-      {showShare && (
-        <div className="no-print fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-semibold">Share resume</h3>
-              <button type="button" onClick={() => setShowShare(false)} className="p-1 text-slate-400 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <label className="flex items-center justify-between text-sm cursor-pointer">
-              <span>Enable public read-only link</span>
-              <input
-                type="checkbox"
-                checked={isPublic}
-                onChange={(e) => togglePublicShare(e.target.checked)}
-              />
-            </label>
-            {isPublic && shareSlug && (
-              <div className="space-y-3 text-center">
-                <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs break-all select-all">
-                  {`${window.location.origin}/?share=${encodeURIComponent(shareSlug)}`}
-                </div>
-                {qrUrl && <img src={qrUrl} alt="QR code for public resume link" className="mx-auto rounded-lg" />}
+      <AnimatePresence>
+        {showShare && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setShowShare(false)}
+            className="no-print fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 8 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0B0F24]/95 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-2xl p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-base font-semibold">Share resume</h3>
+                <button type="button" onClick={() => setShowShare(false)} className="p-1 text-slate-400 cursor-pointer">
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-            )}
-          </div>
-        </div>
-      )}
+              <label className="flex items-center justify-between text-sm cursor-pointer">
+                <span>Enable public read-only link</span>
+                <input
+                  type="checkbox"
+                  checked={isPublic}
+                  onChange={(e) => togglePublicShare(e.target.checked)}
+                />
+              </label>
+              {isPublic && shareSlug && (
+                <div className="space-y-3 text-center">
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs break-all select-all">
+                    {`${window.location.origin}/?share=${encodeURIComponent(shareSlug)}`}
+                  </div>
+                  {qrUrl && <img src={qrUrl} alt="QR code for public resume link" className="mx-auto rounded-lg" />}
+                </div>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { motion } from 'framer-motion';
 import { CheckCircle2, KeyRound, Mail, ShieldCheck } from 'lucide-react';
 import { apiGet, apiPatch, apiPost, apiPut } from '../lib/api.ts';
 import { changeAccountPassword, resendVerificationEmail } from '../lib/firebase.ts';
@@ -19,7 +20,7 @@ export function NotificationsView({
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Notifications
@@ -41,8 +42,14 @@ export function NotificationsView({
         {notifications.length === 0 ? (
           <p className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No notifications yet.</p>
         ) : (
-          notifications.map((n) => (
-            <div key={n.id} className="p-4 flex items-start justify-between gap-4">
+          notifications.map((n, idx) => (
+            <motion.div
+              key={n.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: Math.min(idx * 0.04, 0.28) }}
+              className="p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-4 hover:bg-slate-50/60 dark:hover:bg-white/[0.02] transition-colors"
+            >
               <div className="space-y-0.5">
                 <p className={`text-sm ${n.isRead ? 'text-slate-600 dark:text-slate-300' : 'font-semibold text-slate-900 dark:text-white'}`}>
                   {n.title}
@@ -52,7 +59,7 @@ export function NotificationsView({
               <span className="text-[11px] text-slate-400 whitespace-nowrap tabular-nums">
                 {new Date(n.createdAt).toLocaleDateString()}
               </span>
-            </div>
+            </motion.div>
           ))
         )}
       </div>

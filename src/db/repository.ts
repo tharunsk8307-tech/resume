@@ -179,9 +179,18 @@ export async function updateUserProfile(
   }
 }
 
+export async function getUserById(userId: number) {
+  try {
+    const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    return rows[0] ?? null;
+  } catch (error) {
+    wrapDbError('getUserById', error);
+  }
+}
+
 export async function createAuthToken(
   userId: number,
-  type: 'verify_email' | 'reset_password',
+  type: 'verify_email' | 'reset_password' | 'mobile_oauth',
   tokenHash: string,
   expiresAt: Date,
 ) {
@@ -209,7 +218,7 @@ export async function createAuthToken(
 
 export async function consumeAuthToken(
   tokenHash: string,
-  type: 'verify_email' | 'reset_password',
+  type: 'verify_email' | 'reset_password' | 'mobile_oauth',
 ) {
   try {
     const [consumed] = await db

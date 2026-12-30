@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Eye, EyeOff, ArrowRight, ArrowLeft, CheckCircle2, Mail, ShieldCheck, AlertTriangle } from 'lucide-react';
 import {
+  createMobileOAuthCode,
+  isSkillvexAndroidWebView,
   registerWithEmail,
   requestPasswordReset,
   resetPasswordWithToken,
@@ -47,11 +49,13 @@ export function AuthView({
   onEmailAuthSuccess,
   initialResetToken,
   initialVerifyToken,
+  mobileOAuthStart,
   onClearAuthTokens,
 }: {
   onEmailAuthSuccess?: (user: UserProfile, notice?: string) => void;
   initialResetToken?: string | null;
   initialVerifyToken?: string | null;
+  mobileOAuthStart?: boolean;
   onClearAuthTokens?: () => void;
 }) {
   const [mode, setMode] = useState<AuthMode>(() => {
@@ -117,9 +121,19 @@ export function AuthView({
   const handleGoogle = async () => {
     setError('');
     setInfo('');
+    if (isSkillvexAndroidWebView()) {
+      const bridge = (window as unknown as { SkillvexAuthBridge?: { openGoogleSignIn?: () => void } }).SkillvexAuthBridge;
+      bridge?.openGoogleSignIn?.();
+      setInfo('Opening Google Sign-In in your secure browser…');
+      return;
+    }
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
+      if (mobileOAuthStart) {
+        const res = await createMobileOAuthCode();
+        window.location.href = res.redirectUrl;
+      }
     } catch (err) {
       handleAuthError(err);
     } finally {
@@ -359,10 +373,12 @@ export function AuthView({
                 <>
                   <div className="space-y-2">
                     <h2 className="font-display text-3xl font-semibold tracking-tight text-white">
-                      Welcome back
+                      {mobileOAuthStart ? 'Sign in to Skillvex App' : 'Welcome back'}
                     </h2>
                     <p className="text-sm text-slate-400">
-                      Sign in to open your resumes, templates, and job tracker.
+                      {mobileOAuthStart
+                        ? 'Continue with Google in your browser to securely return to the Android app.'
+                        : 'Sign in to open your resumes, templates, and job tracker.'}
                     </p>
                   </div>
 

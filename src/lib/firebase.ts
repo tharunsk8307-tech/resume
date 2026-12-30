@@ -113,6 +113,34 @@ export async function changeAccountPassword(currentPassword: string, newPassword
   return parseAuthJson<{ ok: boolean; message: string }>(res);
 }
 
+export async function createMobileOAuthCode() {
+  const res = await authFetch('/api/auth/mobile-oauth/create-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  return parseAuthJson<{ code: string; redirectUrl: string; fallbackUrl: string }>(res);
+}
+
+export async function exchangeMobileOAuthCode(code: string) {
+  const res = await fetch('/api/auth/mobile-oauth/exchange', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code }),
+  });
+  const data = await parseAuthJson<{ token: string; user: UserProfile }>(res);
+  localSessionToken = data.token;
+  return data;
+}
+
+export function isSkillvexAndroidWebView(): boolean {
+  const w = window as unknown as {
+    __SKILLVEX_ANDROID_APP__?: boolean;
+    SkillvexAuthBridge?: { openGoogleSignIn?: () => void };
+  };
+  return Boolean(w.__SKILLVEX_ANDROID_APP__ && w.SkillvexAuthBridge?.openGoogleSignIn);
+}
+
 export async function logOut() {
   localSessionToken = null;
   await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});

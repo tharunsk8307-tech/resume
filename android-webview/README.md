@@ -30,19 +30,18 @@ Native Android wrapper for **`https://skillvex.ai.studio`** built with Kotlin, J
   - `POST_NOTIFICATIONS` (Android 13+ runtime prompt only on download)
   - `WRITE_EXTERNAL_STORAGE` capped at `maxSdkVersion="28"` (Android 8–9 only; Android 10+ uses `MediaStore.Downloads` with zero storage permission)
 
-## Google Sign-In Note (No User-Agent Spoofing)
-This app intentionally **does not fake or spoof the WebView User-Agent**. Google blocks embedded WebView OAuth requests (`403 disallowed_useragent`), while Skillvex's email/password login works directly inside the app.
+## Google Sign-In (Chrome Custom Tabs OAuth — Built In!)
+This app intentionally **does not fake or spoof the WebView User-Agent**. Instead, **Google Sign-In is wired through Chrome Custom Tabs + App Links**:
 
-To enable Google Sign-In properly, pick one of these two options:
+1. Tapping **Continue with Google** inside the Android app calls `SkillvexAuthBridge.openGoogleSignIn()`, opening `https://skillvex.ai.studio/?mobileOAuthStart=1` in Chrome Custom Tabs.
+2. After Google Sign-In finishes in Chrome, the server creates a **single-use, 2-minute hashed code** (`POST /api/auth/mobile-oauth/create-code`) and redirects to `/auth/mobile-callback?code=...`.
+3. Android returns to `MainActivity`, loads `/?mobileAuthCode=...` inside the WebView, and exchanges the code once (`POST /api/auth/mobile-oauth/exchange`) to sign you in.
 
-### Option A (Recommended): Native Google Sign-In (Credential Manager)
-1. Register Android app **`studio.ai.skillvex`** and your debug/release **SHA-1 / SHA-256** fingerprints in Firebase / Google Cloud Console.
-2. Add `androidx.credentials:credentials`, `androidx.credentials:credentials-play-services-auth`, and `com.google.android.libraries.identity.googleid:googleid`.
-3. Trigger native Google Sign-In from a JS bridge scoped to `skillvex.ai.studio`, send the Google ID token to your backend to verify, and return a short-lived session token to sign the WebView in.
+### Final Setup for Automatic Verified App Links
+- Set **`ANDROID_SHA256_FINGERPRINTS`** in your web app environment/Secrets to your debug and/or release keystore SHA-256 fingerprint(s) (comma-separated).
+- Your server automatically serves **`/.well-known/assetlinks.json`** for package **`studio.ai.skillvex`**.
+- Even before configuring SHA-256, the callback page includes a **Return to Skillvex App** button using the `skillvex://auth-callback` fallback link.
 
-### Option B: Browser-Based OAuth (Chrome Custom Tabs + App Links)
-1. Host `https://skillvex.ai.studio/.well-known/assetlinks.json` with your package name and SHA-256 fingerprint, plus a callback route returning a one-time code.
-2. Add an `autoVerify="true"` `<intent-filter>` in `AndroidManifest.xml`, launch sign-in in `CustomTabsIntent`, catch the redirect back into the app, and load it in the WebView.
 
 ## Building Locally (Optional)
 Open the `android-webview/` folder in **Android Studio**, let Gradle sync, and run or build via **Build → Build Bundle(s) / APK(s) → Build APK(s)**.

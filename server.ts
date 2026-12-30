@@ -24,6 +24,7 @@ import {
   getPublicResumeBySlug,
   getResumeById,
   getUserByEmail,
+  getUserById,
   listApplications,
   listAtsAnalyses,
   listCareerPlans,
@@ -145,6 +146,80 @@ const loginBodySchema = z.object({
 
 app.get('/api/auth/config', (_req, res) => {
   res.json({ emailDeliveryConfigured: isEmailDeliveryConfigured() });
+});
+
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+  const fingerprints = (process.env['ANDROID_SHA256_FINGERPRINTS'] ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  res.json([
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'studio.ai.skillvex',
+        sha256_cert_fingerprints: fingerprints,
+      },
+    },
+  ]);
+});
+
+app.post('/api/auth/mobile-oauth/create-code', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const user = await resolveCurrentUser(req);
+    if (!checkAuthRateLimit(`mobcode:${req.ip}:${user.id}`)) {
+      res.status(429).json({ error: 'Too many sign-in attempts. Please wait a moment.' });
+      return;
+    }
+    const { rawToken, tokenHash } = generateOneTimeToken();
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1000); // 2-minute single-use code
+    await createAuthToken(user.id, 'mobile_oauth', tokenHash, expiresAt);
+    const baseUrl = getAppBaseUrl(req);
+    res.json({
+      code: rawToken,
+      redirectUrl: `${baseUrl}/auth/mobile-callback?code=${encodeURIComponent(rawToken)}`,
+      fallbackUrl: `skillvex://auth-callback?code=${encodeURIComponent(rawToken)}`,
+    });
+  } catch (error) {
+    console.error('Create mobile OAuth code error:', error);
+    const status = (error as { status?: number })?.status ?? 500;
+    res.status(status).json({ error: error instanceof Error ? error.message : 'Unable to start mobile sign-in.' });
+  }
+});
+
+app.post('/api/auth/mobile-oauth/exchange', async (req, res) => {
+  try {
+    const code = String(req.body?.code ?? '').trim();
+    if (!code || code.length < 16) {
+      res.status(400).json({ error: 'Invalid or missing sign-in code.' });
+      return;
+    }
+    if (!checkAuthRateLimit(`mobex:${req.ip}`)) {
+      res.status(429).json({ error: 'Too many sign-in attempts. Please wait a moment.' });
+      return;
+    }
+    const consumed = await consumeAuthToken(hashOneTimeToken(code), 'mobile_oauth');
+    if (!consumed) {
+      res.status(401).json({ error: 'This sign-in code is invalid or has expired. Please try again.' });
+      return;
+    }
+    const row = await getUserById(consumed.userId);
+    if (!row || !row.isActive) {
+      res.status(403).json({ error: 'This account is unavailable or deactivated.' });
+      return;
+    }
+    const token = signSessionToken({
+      uid: row.uid,
+      email: row.email,
+      name: row.fullName,
+    });
+    const { passwordHash: _ph, ...safeUser } = row;
+    res.json({ token, user: { ...safeUser, hasPassword: Boolean(_ph) } });
+  } catch (error) {
+    console.error('Exchange mobile OAuth code error:', error);
+    res.status(500).json({ error: 'Unable to complete mobile sign-in right now.' });
+  }
 });
 
 app.post('/api/auth/register', async (req, res) => {

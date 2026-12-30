@@ -22,7 +22,7 @@ import {
   FileSearch,
   X,
 } from 'lucide-react';
-import { auth, logOut } from './lib/firebase.ts';
+import { auth, exchangeMobileOAuthCode, logOut } from './lib/firebase.ts';
 import { apiDelete, apiGet, apiPost, apiPut } from './lib/api.ts';
 import { createEmptyResumeData, DEFAULT_RESUME_STYLE, DEFAULT_SECTION_ORDER } from './shared/sampleResume.ts';
 import { AuthView } from './components/AuthView.tsx';
@@ -57,9 +57,39 @@ export default function App() {
   const params = new URLSearchParams(window.location.search);
   const publicShareSlug = params.get('share');
   const publicPortfolioSlug = params.get('portfolio');
+  const isMobileCallbackPath = window.location.pathname === '/auth/mobile-callback';
+  const mobileCallbackCode = params.get('code');
 
   if (publicShareSlug) return <PublicResumeView slug={publicShareSlug} />;
   if (publicPortfolioSlug) return <PublicPortfolioView slug={publicPortfolioSlug} />;
+  if (isMobileCallbackPath && mobileCallbackCode) {
+    const deepLink = `skillvex://auth-callback?code=${encodeURIComponent(mobileCallbackCode)}`;
+    return (
+      <div className="min-h-screen bg-[#050714] text-slate-100 flex items-center justify-center p-6">
+        <div className="w-full max-w-sm rounded-2xl sv-glass p-7 text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-white p-1.5 mx-auto flex items-center justify-center shadow-[0_0_24px_-4px_rgba(0,229,192,0.45)]">
+            <img
+              src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
+              alt="Skillvex"
+              className="w-full h-full object-contain"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-display text-xl font-bold text-white">Signed in to Skillvex</h1>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Tap below to return to the Skillvex Android app and finish signing in.
+            </p>
+          </div>
+          <a
+            href={deepLink}
+            className="w-full h-11 rounded-full sv-neon-btn text-white text-sm font-semibold flex items-center justify-center"
+          >
+            Return to Skillvex App
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return <StudioApp />;
 }
@@ -156,6 +186,35 @@ function StudioApp() {
   const initialParams = new URLSearchParams(window.location.search);
   const [authResetToken, setAuthResetToken] = useState<string | null>(() => initialParams.get('resetToken'));
   const [authVerifyToken, setAuthVerifyToken] = useState<string | null>(() => initialParams.get('verifyToken'));
+  const [mobileOAuthStart] = useState<boolean>(() => initialParams.get('mobileOAuthStart') === '1');
+  const [mobileAuthExchanging, setMobileAuthExchanging] = useState<boolean>(() => Boolean(initialParams.get('mobileAuthCode')));
+
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('mobileAuthCode');
+    if (!code) return;
+    let active = true;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('mobileAuthCode');
+    window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+
+    exchangeMobileOAuthCode(code)
+      .then((res) => {
+        if (!active) return;
+        setProfile(res.user);
+        setEmailSessionActive(true);
+        notify('Signed in with Google!');
+      })
+      .catch((err) => {
+        if (!active) return;
+        notify(err instanceof Error ? err.message : 'Google sign-in expired. Please try again.');
+      })
+      .finally(() => {
+        if (active) setMobileAuthExchanging(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const clearAuthTokensFromUrl = () => {
     setAuthResetToken(null);
@@ -163,18 +222,20 @@ function StudioApp() {
     const url = new URL(window.location.href);
     url.searchParams.delete('resetToken');
     url.searchParams.delete('verifyToken');
+    url.searchParams.delete('mobileOAuthStart');
     window.history.replaceState({}, '', url.pathname + url.search + url.hash);
   };
 
-  if (!authReady) {
-    return <WorkspaceSkeleton label="Loading Skillvex…" />;
+  if (!authReady || mobileAuthExchanging) {
+    return <WorkspaceSkeleton label={mobileAuthExchanging ? 'Completing sign-in…' : 'Loading Skillvex…'} />;
   }
 
-  if (authResetToken || authVerifyToken || (!fbUser && !emailSessionActive)) {
+  if (mobileOAuthStart || authResetToken || authVerifyToken || (!fbUser && !emailSessionActive)) {
     return (
       <AuthView
         initialResetToken={authResetToken}
         initialVerifyToken={authVerifyToken}
+        mobileOAuthStart={mobileOAuthStart}
         onClearAuthTokens={clearAuthTokensFromUrl}
         onEmailAuthSuccess={(user, notice) => {
           setProfile(user);
