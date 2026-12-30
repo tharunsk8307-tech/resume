@@ -6,3 +6,23 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Android / Gradle build outputs & local config
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+*.hprof
+*.apk
+*.aab
+*.ap_
+*.dex
+.cxx/
+*.jks
+*.keystore
+!**/debug.keystore.example
+google-services.json
+firebase-adminsdk-*.json
+
