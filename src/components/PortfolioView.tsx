@@ -146,10 +146,28 @@ export function PortfolioView({
               className="h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
             />
             <input
+              value={content.email}
+              onChange={(e) => setContent((c) => ({ ...c, email: e.target.value }))}
+              placeholder="Contact email"
+              className="h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+            />
+            <input
               value={content.website}
               onChange={(e) => setContent((c) => ({ ...c, website: e.target.value }))}
               placeholder="Website URL"
               className="h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+            />
+            <input
+              value={content.github}
+              onChange={(e) => setContent((c) => ({ ...c, github: e.target.value }))}
+              placeholder="GitHub URL"
+              className="h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+            />
+            <input
+              value={content.linkedin}
+              onChange={(e) => setContent((c) => ({ ...c, linkedin: e.target.value }))}
+              placeholder="LinkedIn URL"
+              className="h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs sm:col-span-2"
             />
           </div>
 
@@ -217,17 +235,30 @@ export function PortfolioView({
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <input
-                  value={p.tech}
-                  onChange={(e) =>
-                    setContent((c) => ({
-                      ...c,
-                      projects: c.projects.map((x, i) => (i === idx ? { ...x, tech: e.target.value } : x)),
-                    }))
-                  }
-                  placeholder="Technologies"
-                  className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={p.tech}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        projects: c.projects.map((x, i) => (i === idx ? { ...x, tech: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Technologies (comma-separated)"
+                    className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                  <input
+                    value={p.link}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        projects: c.projects.map((x, i) => (i === idx ? { ...x, link: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Project URL (optional)"
+                    className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                </div>
                 <textarea
                   rows={2}
                   value={p.description}
@@ -251,37 +282,82 @@ export function PortfolioView({
           initial={{ opacity: 0.7, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className={`sv-card-hover lg:col-span-6 rounded-xl border p-5 sm:p-8 space-y-8 transition-colors ${
+          className={`sv-card-hover lg:col-span-6 rounded-xl border p-5 sm:p-8 space-y-7 transition-colors ${
             theme === 'midnight'
-              ? 'bg-[#090E1C] border-slate-800 text-slate-100'
-              : 'bg-white border-slate-200 text-slate-900'
+              ? 'bg-[#050816] border-indigo-400/25 text-slate-100'
+              : theme === 'editorial'
+                ? 'bg-[#F8F5EF] border-[#DDD3C1] text-[#1D1B18]'
+                : 'bg-white border-slate-200 text-slate-900'
           }`}
         >
           <div className="space-y-2">
-            <h2 className="font-display text-3xl font-semibold tracking-tight">
+            {content.location && (
+              <p className={`text-[11px] uppercase tracking-wider ${
+                theme === 'editorial' ? 'text-[#7A7062]' : 'text-slate-400'
+              }`}>
+                {content.location}
+              </p>
+            )}
+            <h2
+              className={`text-3xl font-semibold tracking-tight ${
+                theme === 'editorial' ? 'font-serif font-bold' : 'font-display'
+              }`}
+            >
               {content.displayName || 'Your Name'}
             </h2>
-            <p className={theme === 'midnight' ? 'text-indigo-300 text-sm' : 'text-indigo-700 text-sm'}>
+            <p
+              className={
+                theme === 'midnight'
+                  ? 'text-sm font-medium bg-gradient-to-r from-violet-300 via-sky-300 to-teal-300 bg-clip-text text-transparent'
+                  : theme === 'editorial'
+                    ? 'font-serif italic text-base text-[#6E5634]'
+                    : 'text-slate-600 text-sm'
+              }
+            >
               {content.headline || 'Your professional headline'}
             </p>
-            <p className={`text-sm leading-relaxed pt-2 ${theme === 'midnight' ? 'text-slate-300' : 'text-slate-600'}`}>
+            <p
+              className={`text-sm leading-relaxed pt-2 ${
+                theme === 'midnight'
+                  ? 'text-slate-300'
+                  : theme === 'editorial'
+                    ? 'text-[#3F3A32]'
+                    : 'text-slate-600'
+              }`}
+            >
               {content.bio || 'Add a concise bio introducing your focus and body of work.'}
             </p>
           </div>
           {content.projects.length > 0 && (
             <div className="space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Projects</h3>
+              <h3
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  theme === 'editorial' ? 'text-[#7A7062]' : 'text-slate-400'
+                }`}
+              >
+                Selected Projects
+              </h3>
               <div className="grid gap-3">
                 {content.projects.map((p) => (
                   <div
                     key={p.id}
-                    className={`p-4 rounded-lg border ${
-                      theme === 'midnight' ? 'border-slate-800 bg-slate-900/50' : 'border-slate-200 bg-slate-50'
+                    className={`p-4 rounded-xl border ${
+                      theme === 'midnight'
+                        ? 'border-indigo-400/20 bg-[#0C1129]/80'
+                        : theme === 'editorial'
+                          ? 'border-[#E3DAC8] bg-[#FFFDF9]'
+                          : 'border-slate-200 bg-slate-50'
                     }`}
                   >
-                    <p className="font-display font-semibold text-sm">{p.title || 'Project Title'}</p>
-                    {p.tech && <p className="text-xs text-slate-500 mt-0.5">{p.tech}</p>}
-                    <p className="text-xs mt-1.5 opacity-80">{p.description}</p>
+                    <p
+                      className={`font-semibold text-sm ${
+                        theme === 'editorial' ? 'font-serif' : 'font-display'
+                      }`}
+                    >
+                      {p.title || 'Project Title'}
+                    </p>
+                    {p.tech && <p className="text-xs opacity-65 mt-0.5">{p.tech}</p>}
+                    <p className="text-xs mt-1.5 opacity-85">{p.description}</p>
                   </div>
                 ))}
               </div>
@@ -289,8 +365,29 @@ export function PortfolioView({
           )}
           {content.skills.length > 0 && (
             <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Skills</h3>
-              <p className="text-xs leading-relaxed opacity-85">{content.skills.join(' · ')}</p>
+              <h3
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  theme === 'editorial' ? 'text-[#7A7062]' : 'text-slate-400'
+                }`}
+              >
+                Skills
+              </h3>
+              <div className="flex flex-wrap gap-1.5">
+                {content.skills.map((skill, idx) => (
+                  <span
+                    key={`${skill}-${idx}`}
+                    className={`px-2.5 py-1 rounded-full border text-[11px] font-medium ${
+                      theme === 'midnight'
+                        ? 'bg-violet-500/12 border-violet-400/30 text-violet-200'
+                        : theme === 'editorial'
+                          ? 'bg-[#EFE8DA] border-[#D8CBB3] text-[#4E3D23]'
+                          : 'bg-slate-100 border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    {skill}
+                  </span>
+                ))}
+              </div>
             </div>
           )}
         </motion.div>

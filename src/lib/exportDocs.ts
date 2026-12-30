@@ -183,6 +183,19 @@ export function exportResumeToPdf(
   doc.save(`${safeName(title)}.pdf`);
 }
 
+function resolveDocxFont(fontFamily: ResumeStyle['fontFamily']): string {
+  switch (fontFamily) {
+    case 'serif':
+      return 'Georgia';
+    case 'editorial':
+      return 'Cambria';
+    case 'mono':
+      return 'Consolas';
+    default:
+      return 'Calibri';
+  }
+}
+
 export async function exportResumeToDocx(
   title: string,
   data: ResumeData,
@@ -190,11 +203,24 @@ export async function exportResumeToDocx(
   sectionOrder: ResumeSectionKey[],
 ) {
   const accentHex = (style.accentColor || '#1E293B').replace('#', '');
+  const font = resolveDocxFont(style.fontFamily);
+  const bodySize = style.density === 'compact' ? 19 : style.density === 'relaxed' ? 21 : 20;
+  const headingBefore = style.density === 'compact' ? 150 : style.density === 'relaxed' ? 240 : 190;
+  const showDividers = style.showDividers !== false;
+  const margin = style.density === 'compact' ? 680 : style.density === 'relaxed' ? 920 : 780;
+
   const children: Paragraph[] = [
     new Paragraph({
       alignment: AlignmentType.LEFT,
+      spacing: { after: 40 },
       children: [
-        new TextRun({ text: data.personal.fullName || 'Your Name', bold: true, size: 36, color: accentHex }),
+        new TextRun({
+          text: data.personal.fullName || 'Your Name',
+          bold: true,
+          size: 40,
+          color: accentHex,
+          font,
+        }),
       ],
     }),
   ];
@@ -203,7 +229,9 @@ export async function exportResumeToDocx(
     children.push(
       new Paragraph({
         spacing: { after: 80 },
-        children: [new TextRun({ text: data.personal.headline, size: 22, color: '475569' })],
+        children: [
+          new TextRun({ text: data.personal.headline, size: 22, color: '334155', font }),
+        ],
       }),
     );
   }
@@ -217,13 +245,16 @@ export async function exportResumeToDocx(
     data.personal.github,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join('  ·  ');
 
   if (contact) {
     children.push(
       new Paragraph({
         spacing: { after: 160 },
-        children: [new TextRun({ text: contact, size: 18, color: '64748B' })],
+        border: showDividers
+          ? { bottom: { color: 'CBD5E1', size: 4, style: BorderStyle.SINGLE, space: 6 } }
+          : undefined,
+        children: [new TextRun({ text: contact, size: 17, color: '64748B', font })],
       }),
     );
   }
@@ -232,9 +263,13 @@ export async function exportResumeToDocx(
     children.push(
       new Paragraph({
         heading: HeadingLevel.HEADING_2,
-        spacing: { before: 200, after: 80 },
-        border: { bottom: { color: accentHex, size: 6, style: BorderStyle.SINGLE, space: 2 } },
-        children: [new TextRun({ text: text.toUpperCase(), bold: true, size: 20, color: accentHex })],
+        spacing: { before: headingBefore, after: 80 },
+        border: showDividers
+          ? { bottom: { color: accentHex, size: 6, style: BorderStyle.SINGLE, space: 2 } }
+          : undefined,
+        children: [
+          new TextRun({ text: text.toUpperCase(), bold: true, size: 20, color: accentHex, font }),
+        ],
       }),
     );
   };
@@ -242,82 +277,246 @@ export async function exportResumeToDocx(
   for (const key of sectionOrder) {
     if (key === 'summary' && data.summary) {
       addHeading(SECTION_LABELS.summary);
-      children.push(new Paragraph({ children: [new TextRun({ text: data.summary, size: 20 })] }));
+      children.push(
+        new Paragraph({
+          spacing: { after: 80 },
+          children: [new TextRun({ text: data.summary, size: bodySize, color: '1E293B', font })],
+        }),
+      );
     } else if (key === 'objective' && data.objective) {
       addHeading(SECTION_LABELS.objective);
-      children.push(new Paragraph({ children: [new TextRun({ text: data.objective, size: 20 })] }));
+      children.push(
+        new Paragraph({
+          spacing: { after: 80 },
+          children: [new TextRun({ text: data.objective, size: bodySize, color: '1E293B', font })],
+        }),
+      );
     } else if ((key === 'experience' || key === 'internships') && data[key].length > 0) {
       addHeading(SECTION_LABELS[key]);
       for (const exp of data[key]) {
+        const dates = [exp.startDate, exp.current ? 'Present' : exp.endDate].filter(Boolean).join('–');
         children.push(
           new Paragraph({
-            spacing: { before: 100 },
+            spacing: { before: 100, after: exp.location ? 20 : 40 },
             children: [
-              new TextRun({ text: `${exp.role}${exp.company ? ` — ${exp.company}` : ''}`, bold: true, size: 21 }),
               new TextRun({
-                text: `   ${exp.startDate}–${exp.current ? 'Present' : exp.endDate}`,
-                size: 18,
-                color: '64748B',
+                text: `${exp.role}${exp.company ? ` — ${exp.company}` : ''}`,
+                bold: true,
+                size: bodySize + 1,
+                color: '0F172A',
+                font,
               }),
+              ...(dates
+                ? [new TextRun({ text: `   (${dates})`, size: bodySize - 2, color: '64748B', font })]
+                : []),
             ],
           }),
         );
+        if (exp.location) {
+          children.push(
+            new Paragraph({
+              spacing: { after: 40 },
+              children: [
+                new TextRun({ text: exp.location, italics: true, size: bodySize - 2, color: '64748B', font }),
+              ],
+            }),
+          );
+        }
         for (const bullet of exp.bullets.filter(Boolean)) {
           children.push(
-            new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: bullet, size: 20 })] }),
+            new Paragraph({
+              bullet: { level: 0 },
+              spacing: { after: 30 },
+              children: [new TextRun({ text: bullet, size: bodySize, color: '334155', font })],
+            }),
           );
         }
       }
     } else if (key === 'education' && data.education.length > 0) {
       addHeading(SECTION_LABELS.education);
       for (const edu of data.education) {
+        const dates = [edu.startDate, edu.endDate].filter(Boolean).join('–');
         children.push(
           new Paragraph({
+            spacing: { before: 80, after: 20 },
             children: [
-              new TextRun({ text: `${edu.degree}${edu.school ? ` — ${edu.school}` : ''}`, bold: true, size: 21 }),
-              new TextRun({ text: `   ${edu.startDate}–${edu.endDate}`, size: 18, color: '64748B' }),
+              new TextRun({
+                text: `${edu.degree}${edu.school ? ` — ${edu.school}` : ''}`,
+                bold: true,
+                size: bodySize + 1,
+                color: '0F172A',
+                font,
+              }),
+              ...(dates
+                ? [new TextRun({ text: `   (${dates})`, size: bodySize - 2, color: '64748B', font })]
+                : []),
             ],
           }),
         );
+        const meta = [edu.location, edu.gpa ? `GPA: ${edu.gpa}` : ''].filter(Boolean).join('  ·  ');
+        if (meta) {
+          children.push(
+            new Paragraph({
+              spacing: { after: 20 },
+              children: [new TextRun({ text: meta, size: bodySize - 2, color: '64748B', font })],
+            }),
+          );
+        }
+        if (edu.highlights) {
+          children.push(
+            new Paragraph({
+              spacing: { after: 40 },
+              children: [new TextRun({ text: edu.highlights, size: bodySize, color: '334155', font })],
+            }),
+          );
+        }
       }
     } else if (key === 'projects' && data.projects.length > 0) {
       addHeading(SECTION_LABELS.projects);
       for (const proj of data.projects) {
         children.push(
           new Paragraph({
+            spacing: { before: 80, after: 30 },
             children: [
-              new TextRun({ text: proj.name, bold: true, size: 21 }),
-              new TextRun({ text: proj.tech ? ` · ${proj.tech}` : '', size: 18, color: '64748B' }),
+              new TextRun({ text: proj.name, bold: true, size: bodySize + 1, color: '0F172A', font }),
+              ...(proj.role
+                ? [new TextRun({ text: ` · ${proj.role}`, size: bodySize - 1, color: '475569', font })]
+                : []),
+              ...(proj.tech
+                ? [new TextRun({ text: ` · ${proj.tech}`, size: bodySize - 2, color: '64748B', font })]
+                : []),
             ],
           }),
         );
+        if (proj.link) {
+          children.push(
+            new Paragraph({
+              spacing: { after: 20 },
+              children: [new TextRun({ text: proj.link, size: bodySize - 2, color: accentHex, font })],
+            }),
+          );
+        }
         if (proj.description) {
-          children.push(new Paragraph({ children: [new TextRun({ text: proj.description, size: 20 })] }));
+          children.push(
+            new Paragraph({
+              spacing: { after: 30 },
+              children: [new TextRun({ text: proj.description, size: bodySize, color: '334155', font })],
+            }),
+          );
+        }
+        for (const b of proj.bullets.filter(Boolean)) {
+          children.push(
+            new Paragraph({
+              bullet: { level: 0 },
+              spacing: { after: 25 },
+              children: [new TextRun({ text: b, size: bodySize, color: '334155', font })],
+            }),
+          );
         }
       }
     } else if (key === 'technicalSkills' && data.technicalSkills.length > 0) {
       addHeading(SECTION_LABELS.technicalSkills);
-      children.push(new Paragraph({ children: [new TextRun({ text: data.technicalSkills.join(' · '), size: 20 })] }));
+      children.push(
+        new Paragraph({
+          spacing: { after: 60 },
+          children: [new TextRun({ text: data.technicalSkills.join('  ·  '), size: bodySize, color: '1E293B', font })],
+        }),
+      );
     } else if (key === 'softSkills' && data.softSkills.length > 0) {
       addHeading(SECTION_LABELS.softSkills);
-      children.push(new Paragraph({ children: [new TextRun({ text: data.softSkills.join(' · '), size: 20 })] }));
+      children.push(
+        new Paragraph({
+          spacing: { after: 60 },
+          children: [new TextRun({ text: data.softSkills.join('  ·  '), size: bodySize, color: '1E293B', font })],
+        }),
+      );
     } else if (key === 'certifications' && data.certifications.length > 0) {
       addHeading(SECTION_LABELS.certifications);
       for (const c of data.certifications) {
-        children.push(new Paragraph({ children: [new TextRun({ text: `${c.name} — ${c.issuer} (${c.date})`, size: 20 })] }));
+        const meta = [c.issuer, c.date, c.credentialId ? `ID: ${c.credentialId}` : '']
+          .filter(Boolean)
+          .join(' · ');
+        children.push(
+          new Paragraph({
+            spacing: { after: 40 },
+            children: [
+              new TextRun({ text: c.name, bold: true, size: bodySize, color: '0F172A', font }),
+              ...(meta
+                ? [new TextRun({ text: ` — ${meta}`, size: bodySize - 1, color: '475569', font })]
+                : []),
+            ],
+          }),
+        );
       }
     } else if (key === 'achievements' && data.achievements.length > 0) {
       addHeading(SECTION_LABELS.achievements);
       for (const a of data.achievements.filter(Boolean)) {
-        children.push(new Paragraph({ bullet: { level: 0 }, children: [new TextRun({ text: a, size: 20 })] }));
+        children.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 25 },
+            children: [new TextRun({ text: a, size: bodySize, color: '334155', font })],
+          }),
+        );
+      }
+    } else if (key === 'publications' && data.publications.length > 0) {
+      addHeading(SECTION_LABELS.publications);
+      for (const p of data.publications.filter(Boolean)) {
+        children.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 25 },
+            children: [new TextRun({ text: p, size: bodySize, color: '334155', font })],
+          }),
+        );
       }
     } else if (key === 'languages' && data.languages.length > 0) {
       addHeading(SECTION_LABELS.languages);
-      children.push(new Paragraph({ children: [new TextRun({ text: data.languages.join(' · '), size: 20 })] }));
+      children.push(
+        new Paragraph({
+          spacing: { after: 60 },
+          children: [new TextRun({ text: data.languages.join('  ·  '), size: bodySize, color: '1E293B', font })],
+        }),
+      );
+    } else if (key === 'volunteer' && data.volunteer.length > 0) {
+      addHeading(SECTION_LABELS.volunteer);
+      for (const v of data.volunteer.filter(Boolean)) {
+        children.push(
+          new Paragraph({
+            bullet: { level: 0 },
+            spacing: { after: 25 },
+            children: [new TextRun({ text: v, size: bodySize, color: '334155', font })],
+          }),
+        );
+      }
+    } else if (key === 'customSections' && data.customSections.length > 0) {
+      for (const cs of data.customSections) {
+        addHeading(cs.title || 'Additional');
+        for (const item of cs.items.filter(Boolean)) {
+          children.push(
+            new Paragraph({
+              bullet: { level: 0 },
+              spacing: { after: 25 },
+              children: [new TextRun({ text: item, size: bodySize, color: '334155', font })],
+            }),
+          );
+        }
+      }
     }
   }
 
-  const doc = new Document({ sections: [{ children }] });
+  const doc = new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            margin: { top: margin, bottom: margin, left: margin, right: margin },
+          },
+        },
+        children,
+      },
+    ],
+  });
   const blob = await Packer.toBlob(doc);
   downloadBlob(blob, `${safeName(title)}.docx`);
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, AlertTriangle, CheckCircle2, FileUp } from 'lucide-react';
+import { Download, AlertTriangle, CheckCircle2, FileUp, FileText, Target, Copy } from 'lucide-react';
 import { apiPost, apiUploadFile } from '../lib/api.ts';
 import { AtsResultSkeleton } from './Skeletons.tsx';
 import type { AtsAnalysisRecord, ResumeRecord } from '../shared/types.ts';
@@ -9,11 +9,15 @@ export function AtsView({
   resumes,
   analyses,
   onNewAnalysis,
+  onOpenResume,
+  onOpenMatcher,
   onNotify,
 }: {
   resumes: ResumeRecord[];
   analyses: AtsAnalysisRecord[];
   onNewAnalysis: (a: AtsAnalysisRecord) => void;
+  onOpenResume?: (resumeId: string) => void;
+  onOpenMatcher?: () => void;
   onNotify: (msg: string) => void;
 }) {
   const [selectedResumeId, setSelectedResumeId] = useState(resumes[0]?.id ?? '');
@@ -207,14 +211,36 @@ export function AtsView({
                     <span className="text-sm text-slate-500 dark:text-slate-400">/ 100 estimated score</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => downloadReport(active)}
-                  className="h-9 px-4 rounded-full border border-slate-200 dark:border-indigo-400/25 bg-white/70 dark:bg-white/[0.05] text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors hover:dark:bg-white/[0.1]"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Download Report</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {active.resumeId && onOpenResume && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenResume(active.resumeId!)}
+                      className="h-9 px-3.5 rounded-full sv-neon-btn text-white text-xs font-medium flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>Fix in Editor</span>
+                    </button>
+                  )}
+                  {onOpenMatcher && (
+                    <button
+                      type="button"
+                      onClick={onOpenMatcher}
+                      className="h-9 px-3.5 rounded-full border border-violet-400/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-700 dark:text-violet-200 text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Target className="w-3.5 h-3.5" />
+                      <span>Match a Job</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => downloadReport(active)}
+                    className="h-9 px-4 rounded-full border border-slate-200 dark:border-indigo-400/25 bg-white/70 dark:bg-white/[0.05] text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors hover:dark:bg-white/[0.1]"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Download Report</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-white/[0.06]">
@@ -275,7 +301,26 @@ export function AtsView({
 
           <div className="lg:col-span-4 space-y-6">
             <div className="p-6 rounded-2xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 space-y-3">
-              <h2 className="font-display text-base font-semibold">Missing keywords</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-base font-semibold">Missing keywords</h2>
+                {active.report.missingKeywords.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(active.report.missingKeywords.join(', '));
+                        onNotify('Missing keywords copied to clipboard.');
+                      } catch {
+                        onNotify('Unable to copy keywords.');
+                      }
+                    }}
+                    className="text-[11px] font-medium text-violet-600 dark:text-violet-300 flex items-center gap-1 cursor-pointer hover:underline"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy</span>
+                  </button>
+                )}
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
                 {active.report.missingKeywords.length > 0
                   ? active.report.missingKeywords.join(' · ')

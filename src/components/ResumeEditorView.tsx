@@ -426,8 +426,13 @@ export function ResumeEditorView({
           <button
             type="button"
             onClick={async () => {
-              await exportResumeToDocx(title, data, style, order);
-              bumpDownloads();
+              try {
+                await exportResumeToDocx(title, data, style, order);
+                bumpDownloads();
+                onNotify('Downloaded Word (.docx) resume.');
+              } catch (err) {
+                onNotify(err instanceof Error ? err.message : 'Unable to export DOCX.');
+              }
             }}
             className="h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/20 text-xs font-medium hover:bg-slate-50 dark:hover:bg-white/[0.06] cursor-pointer whitespace-nowrap"
           >

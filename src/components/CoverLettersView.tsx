@@ -1,30 +1,49 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, Sparkles, Trash2, X } from 'lucide-react';
 import { apiDelete, apiPost, apiPut } from '../lib/api.ts';
 import { exportCoverLetterToDocx, exportCoverLetterToPdf } from '../lib/exportDocs.ts';
 import type { CoverLetterRecord, ResumeRecord } from '../shared/types.ts';
 
+export interface CoverLetterPrefill {
+  company: string;
+  jobTitle: string;
+  resumeId: string | null;
+  jobDescription: string;
+}
+
 export function CoverLettersView({
   resumes,
   coverLetters,
+  prefill,
+  onClearPrefill,
   onRefresh,
   onNotify,
 }: {
   resumes: ResumeRecord[];
   coverLetters: CoverLetterRecord[];
+  prefill?: CoverLetterPrefill | null;
+  onClearPrefill?: () => void;
   onRefresh: () => Promise<void>;
   onNotify: (msg: string) => void;
 }) {
-  const [company, setCompany] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
+  const [company, setCompany] = useState(prefill?.company ?? '');
+  const [jobTitle, setJobTitle] = useState(prefill?.jobTitle ?? '');
   const [style, setStyle] = useState('executive');
-  const [resumeId, setResumeId] = useState(resumes[0]?.id ?? '');
-  const [jobDescription, setJobDescription] = useState('');
+  const [resumeId, setResumeId] = useState(prefill?.resumeId ?? resumes[0]?.id ?? '');
+  const [jobDescription, setJobDescription] = useState(prefill?.jobDescription ?? '');
   const [generating, setGenerating] = useState(false);
 
   const [selected, setSelected] = useState<CoverLetterRecord | null>(coverLetters[0] ?? null);
   const [draft, setDraft] = useState(coverLetters[0]?.content ?? '');
+
+  useEffect(() => {
+    if (!prefill) return;
+    setCompany(prefill.company || '');
+    setJobTitle(prefill.jobTitle || '');
+    if (prefill.resumeId !== null) setResumeId(prefill.resumeId);
+    setJobDescription(prefill.jobDescription || '');
+  }, [prefill]);
 
   const generate = async () => {
     if (!company.trim() || !jobTitle.trim()) {
@@ -87,6 +106,24 @@ export function CoverLettersView({
         <div className="lg:col-span-5 space-y-5">
           <div className="sv-card-hover p-5 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] space-y-3">
             <h2 className="font-display text-sm font-semibold">Generate new draft</h2>
+            {prefill && (
+              <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-violet-500/10 border border-violet-400/30 text-[11px] text-violet-700 dark:text-violet-200">
+                <span className="flex items-center gap-1.5 min-w-0 truncate">
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                  Prefilled from Job Matcher
+                </span>
+                {onClearPrefill && (
+                  <button
+                    type="button"
+                    aria-label="Clear prefill notice"
+                    onClick={onClearPrefill}
+                    className="p-0.5 hover:opacity-75 cursor-pointer shrink-0"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            )}
             <input
               value={company}
               onChange={(e) => setCompany(e.target.value)}

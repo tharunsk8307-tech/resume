@@ -32,7 +32,7 @@ import { ResumeEditorView } from './components/ResumeEditorView.tsx';
 import { TemplatesView } from './components/TemplatesView.tsx';
 import { AtsView } from './components/AtsView.tsx';
 import { JobMatcherView } from './components/JobMatcherView.tsx';
-import { CoverLettersView } from './components/CoverLettersView.tsx';
+import { CoverLettersView, type CoverLetterPrefill } from './components/CoverLettersView.tsx';
 import { CareerAssistantView } from './components/CareerAssistantView.tsx';
 import { PortfolioView } from './components/PortfolioView.tsx';
 import { TrackerView } from './components/TrackerView.tsx';
@@ -113,6 +113,7 @@ function StudioApp() {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
 
   const [route, setRoute] = useState<AppRoute>('dashboard');
+  const [coverLetterPrefill, setCoverLetterPrefill] = useState<CoverLetterPrefill | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [toast, setToast] = useState('');
   const [bootError, setBootError] = useState('');
@@ -691,6 +692,14 @@ function StudioApp() {
               resumes={resumes}
               analyses={analyses}
               onNewAnalysis={(a) => setAnalyses((prev) => [a, ...prev])}
+              onOpenResume={(resumeId) => {
+                const target = resumes.find((r) => r.id === resumeId);
+                if (target) {
+                  setActiveResume(target);
+                  setRoute('editor');
+                }
+              }}
+              onOpenMatcher={() => setRoute('matcher')}
               onNotify={notify}
             />
           )}
@@ -700,6 +709,72 @@ function StudioApp() {
               resumes={resumes}
               matches={matches}
               onNewMatch={(m) => setMatches((prev) => [m, ...prev])}
+              onTailorResume={async (match) => {
+                try {
+                  const base =
+                    (match.resumeId ? resumes.find((r) => r.id === match.resumeId) : null) ??
+                    activeResume ??
+                    resumes[0] ??
+                    null;
+                  const baseData = base
+                    ? base.data
+                    : createEmptyResumeData({
+                        fullName: profile.fullName,
+                        email: profile.email,
+                        headline: match.jobTitle || profile.targetJobTitle,
+                        skills: profile.skills,
+                      });
+                  const tailoredData = {
+                    ...baseData,
+                    personal: {
+                      ...baseData.personal,
+                      headline: baseData.personal.headline || match.jobTitle || '',
+                    },
+                    summary: match.result.tailoredSummary || baseData.summary,
+                  };
+                  const roleLabel = [match.jobTitle, match.company].filter(Boolean).join(' @ ');
+                  const res = await apiPost<{ resume: ResumeRecord }>('/api/resumes', {
+                    title: `${base ? base.title : 'Resume'} — ${roleLabel || 'Tailored'}`,
+                    templateId: base?.templateId ?? 'tpl-0001',
+                    data: tailoredData,
+                    style: base?.style ?? DEFAULT_RESUME_STYLE,
+                    sectionOrder: base?.sectionOrder ?? DEFAULT_SECTION_ORDER,
+                  });
+                  setResumes((prev) => [res.resume, ...prev]);
+                  setActiveResume(res.resume);
+                  setRoute('editor');
+                  notify('Created tailored resume copy with matched summary.');
+                } catch (err) {
+                  notify(err instanceof Error ? err.message : 'Unable to create tailored resume.');
+                }
+              }}
+              onSaveToTracker={async (match) => {
+                try {
+                  await apiPost('/api/applications', {
+                    company: match.company || 'Target Company',
+                    jobTitle: match.jobTitle || match.result.extractedTitle || 'Target Role',
+                    status: 'Interested',
+                    appliedDate: '',
+                    jobDescription: match.jobDescription,
+                    notes: `Job Match: ${match.matchScore}%\nMatching: ${match.result.matchingSkills.join(', ') || 'None'}\nMissing: ${match.result.missingSkills.join(', ') || 'None'}`,
+                  });
+                  const appRes = await apiGet<{ applications: JobApplicationRecord[] }>('/api/applications');
+                  setApplications(appRes.applications);
+                  notify(`Saved "${match.jobTitle || 'Role'}" to Job Tracker.`);
+                } catch (err) {
+                  notify(err instanceof Error ? err.message : 'Unable to save to Job Tracker.');
+                }
+              }}
+              onGenerateCoverLetter={(match) => {
+                setCoverLetterPrefill({
+                  company: match.company || '',
+                  jobTitle: match.jobTitle || match.result.extractedTitle || '',
+                  resumeId: match.resumeId ?? resumes[0]?.id ?? null,
+                  jobDescription: match.jobDescription || '',
+                });
+                setRoute('cover-letters');
+                notify('Prefilled Cover Letter Builder from match.');
+              }}
               onNotify={notify}
             />
           )}
@@ -708,6 +783,8 @@ function StudioApp() {
             <CoverLettersView
               resumes={resumes}
               coverLetters={coverLetters}
+              prefill={coverLetterPrefill}
+              onClearPrefill={() => setCoverLetterPrefill(null)}
               onRefresh={async () => {
                 const res = await apiGet<{ coverLetters: CoverLetterRecord[] }>('/api/cover-letters');
                 setCoverLetters(res.coverLetters);
