@@ -129,9 +129,14 @@ function StudioApp() {
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenu(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.style.overflow = prevBodyOverflow;
       document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [mobileMenu]);
 
@@ -426,31 +431,52 @@ function StudioApp() {
   const activeNavLabel = navItems.find((n) => n.id === route)?.label ?? route.replace('-', ' ');
   const userInitial = (profile.fullName || profile.email || 'U').trim().charAt(0).toUpperCase();
 
-  const SidebarContent = (
-    <div className="flex flex-col h-full justify-between p-4 relative overflow-hidden">
+  const renderSidebar = (variant: 'desktop' | 'mobile') => {
+    const isMobile = variant === 'mobile';
+    return (
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-12 bottom-16 w-40 h-56 rounded-full bg-indigo-500/20 blur-3xl hidden dark:block sv-ambient-orb-slow"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-12 -bottom-10 w-44 h-44 rounded-full bg-fuchsia-500/25 blur-3xl hidden dark:block sv-ambient-orb"
-      />
+        className={`relative flex flex-col h-full p-4 ${
+          isMobile ? 'pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))]' : ''
+        }`}
+      >
+        {!isMobile && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="absolute -right-12 bottom-16 w-40 h-56 rounded-full bg-indigo-500/20 blur-3xl hidden dark:block sv-ambient-orb-slow" />
+            <div className="absolute -left-12 -bottom-10 w-44 h-44 rounded-full bg-fuchsia-500/25 blur-3xl hidden dark:block sv-ambient-orb" />
+          </div>
+        )}
 
-      <div className="relative z-10 space-y-6">
-        <motion.div
-          whileHover={{ scale: 1.02 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-          className="w-full h-24 rounded-2xl bg-white border border-slate-200/90 dark:border-teal-300/30 shadow-sm dark:shadow-[0_0_26px_-6px_rgba(45,212,191,0.45)] flex items-center justify-center p-1 overflow-hidden sv-brand-glow"
-        >
-          <img
-            src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
-            alt="Skillvex"
-            className="w-full h-full object-contain"
-          />
-        </motion.div>
+        <div className="relative z-10 shrink-0 space-y-3">
+          {isMobile && (
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+                Navigation
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenu(false)}
+                aria-label="Close navigation"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
 
-        <nav className="space-y-1">
+          <motion.div
+            whileHover={{ scale: 1.02 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 22 }}
+            className={`w-full ${isMobile ? 'h-20' : 'h-24'} rounded-2xl bg-white border border-slate-200/90 dark:border-teal-300/30 shadow-sm dark:shadow-[0_0_26px_-6px_rgba(45,212,191,0.45)] flex items-center justify-center p-1 overflow-hidden sv-brand-glow`}
+          >
+            <img
+              src="/assets/aistudio/Centered_stacked_Skillvex_logo_4a3f6655.png"
+              alt="Skillvex"
+              className="w-full h-full object-contain"
+            />
+          </motion.div>
+        </div>
+
+        <nav className="relative z-10 flex-1 min-h-0 overflow-y-auto overscroll-contain mt-5 pr-1 -mr-1 space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = route === item.id;
@@ -473,7 +499,7 @@ function StudioApp() {
               >
                 {active && (
                   <motion.span
-                    layoutId="sv-active-nav"
+                    layoutId={isMobile ? 'sv-active-nav-mobile' : 'sv-active-nav-desktop'}
                     transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     className="absolute inset-0 rounded-xl sv-nav-active -z-0"
                   />
@@ -484,40 +510,44 @@ function StudioApp() {
             );
           })}
         </nav>
-      </div>
 
-      <div className="relative z-10 mt-4 p-3 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-400/20 space-y-2.5 backdrop-blur-md">
-        <div className="flex items-center gap-2.5">
-          {profile.photoUrl ? (
-            <img
-              src={profile.photoUrl}
-              alt={profile.fullName || 'User avatar'}
-              referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-full object-cover bg-slate-800 shrink-0 ring-2 ring-violet-500/40"
-            />
-          ) : (
-            <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white font-display font-semibold text-sm flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.45)]">
-              {userInitial}
-            </div>
-          )}
-          <div className="min-w-0">
-            <p className="text-xs font-semibold truncate text-slate-900 dark:text-white">
-              {profile.fullName || 'User'}
-            </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{profile.email}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="w-full h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/15 bg-white/70 dark:bg-white/[0.04] hover:bg-slate-200/70 dark:hover:bg-white/[0.09] text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-colors cursor-pointer"
+        <div
+          className={`relative z-10 shrink-0 mt-4 p-3 rounded-2xl bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-400/20 space-y-2.5 ${
+            isMobile ? '' : 'backdrop-blur-md'
+          }`}
         >
-          <LogOut className="w-3.5 h-3.5" />
-          <span>Sign out</span>
-        </button>
+          <div className="flex items-center gap-2.5">
+            {profile.photoUrl ? (
+              <img
+                src={profile.photoUrl}
+                alt={profile.fullName || 'User avatar'}
+                referrerPolicy="no-referrer"
+                className="w-9 h-9 rounded-full object-cover bg-slate-800 shrink-0 ring-2 ring-violet-500/40"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-indigo-600 text-white font-display font-semibold text-sm flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.45)]">
+                {userInitial}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-xs font-semibold truncate text-slate-900 dark:text-white">
+                {profile.fullName || 'User'}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{profile.email}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="w-full h-8 px-3 rounded-lg border border-slate-200 dark:border-indigo-300/15 bg-white/70 dark:bg-white/[0.04] hover:bg-slate-200/70 dark:hover:bg-white/[0.09] text-xs font-medium text-slate-700 dark:text-slate-200 flex items-center gap-2 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign out</span>
+          </button>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div className="min-h-screen flex bg-[#F4F6FB] dark:bg-[#050714] text-slate-900 dark:text-slate-100 relative overflow-x-clip">
@@ -534,34 +564,39 @@ function StudioApp() {
       {/* Desktop Floating Glass Sidebar */}
       <aside className="no-print hidden lg:block w-64 shrink-0 p-3 sticky top-0 h-screen z-20">
         <div className="h-full rounded-2xl bg-white dark:bg-transparent dark:sv-sidebar-ambient border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_0_40px_-15px_rgba(124,58,237,0.4)] overflow-hidden">
-          {SidebarContent}
+          {renderSidebar('desktop')}
         </div>
       </aside>
 
       {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileMenu && (
-          <div className="no-print fixed inset-0 z-[100] lg:hidden">
-            <motion.button
-              type="button"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              aria-label="Close navigation"
-              onClick={() => setMobileMenu(false)}
-              className="fixed inset-0 z-[100] bg-[rgba(0,0,0,0.7)] cursor-default"
-            />
-            <motion.div
-              initial={{ x: -270, opacity: 1 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -270, opacity: 1 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-              className="fixed inset-y-0 left-0 z-[110] w-64 h-full bg-[#0B0F1F] backdrop-blur-none border-r border-indigo-400/20 shadow-2xl overflow-y-auto overscroll-contain"
-            >
-              {SidebarContent}
-            </motion.div>
-          </div>
+          <motion.button
+            key="sv-mobile-backdrop"
+            type="button"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            aria-label="Close navigation"
+            onClick={() => setMobileMenu(false)}
+            className="no-print lg:hidden fixed inset-0 z-[100] bg-[rgba(0,0,0,0.7)] touch-none cursor-default"
+          />
+        )}
+        {mobileMenu && (
+          <motion.aside
+            key="sv-mobile-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            initial={{ x: '-100%', opacity: 1 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: '-100%', opacity: 1 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+            className="no-print lg:hidden dark fixed top-0 bottom-0 left-0 z-[110] w-[min(17rem,84vw)] h-[100dvh] bg-[#0B0F1F] backdrop-blur-none border-r border-indigo-400/20 shadow-2xl overflow-hidden overscroll-contain"
+          >
+            {renderSidebar('mobile')}
+          </motion.aside>
         )}
       </AnimatePresence>
 
@@ -867,7 +902,7 @@ function StudioApp() {
       {/* Mobile Bottom Navigation Bar */}
       <nav
         aria-label="Mobile quick navigation"
-        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/80 dark:border-indigo-400/20 bg-white/95 dark:bg-[#0B0F1F]/95 backdrop-blur-lg"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/80 dark:border-indigo-400/20 bg-white/95 dark:bg-[#0B0F1F]/95 backdrop-blur-lg pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5 h-16 px-1">
           {([
