@@ -27,16 +27,19 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Use fixed debug keystore
+      - name: Copy fixed debug keystore
         run: |
-          KS=debug.keystore
-          [ -f "$KS" ] || KS=android-webview/debug.keystore
-          if [ ! -f "$KS" ]; then echo "debug.keystore not found in repo"; exit 1; fi
+          KS=""
+          for f in debug.keystore android-webview/debug.keystore; do
+            if [ -f "$f" ]; then KS="$f"; break; fi
+          done
+          if [ -z "$KS" ]; then echo "debug.keystore not found in repo"; exit 1; fi
           mkdir -p "$HOME/.android"
           cp "$KS" "$HOME/.android/debug.keystore"
-          cp -n "$KS" android-webview/debug.keystore
+          cp "$KS" android-webview/app/debug.keystore
           touch android-webview/.env
-          keytool -list -v -keystore "$KS" -storepass android | grep SHA1
+          ls -l android-webview/app/debug.keystore
+          keytool -list -v -keystore android-webview/app/debug.keystore -storepass android | grep SHA1
 
       - name: Build Debug APK
         working-directory: android-webview
