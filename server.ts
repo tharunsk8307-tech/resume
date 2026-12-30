@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import multer from 'multer';
@@ -91,7 +92,18 @@ function getAppBaseUrl(req: express.Request): string {
 const app = express();
 app.use(express.json({ limit: '4mb' }));
 
-const PORT = Number(process.env['PORT'] ?? 3000);
+function getCliArg(flag: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === flag && args[i + 1]) return args[i + 1];
+    if (arg.startsWith(`${flag}=`)) return arg.slice(flag.length + 1);
+  }
+  return undefined;
+}
+
+const PORT = Number(getCliArg('--port') ?? process.env['PORT'] ?? 3000);
+const HOST = getCliArg('--host') ?? '0.0.0.0';
 
 async function resolveCurrentUser(req: AuthRequest) {
   const token = req.user!;
@@ -1410,23 +1422,47 @@ app.patch('/api/admin/users/:id', requireAuth, async (req: AuthRequest, res) => 
 
 // ---------- Vite / Static Serving ----------
 async function startServer() {
+  const httpServer = http.createServer(app);
+
   if (process.env['NODE_ENV'] !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env['DISABLE_HMR'] === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
+
+    const shutdown = () => {
+      vite.close().finally(() => {
+        httpServer.close(() => process.exit(0));
+      });
+    };
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
+
+    const shutdown = () => {
+      httpServer.close(() => process.exit(0));
+    };
+    process.once('SIGTERM', shutdown);
+    process.once('SIGINT', shutdown);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Skillvex server listening on http://0.0.0.0:${PORT}`);
+  httpServer.on('error', (err) => {
+    console.error('HTTP server error:', err);
+    process.exit(1);
+  });
+
+  httpServer.listen(PORT, HOST, () => {
+    console.log(`Skillvex server listening on http://${HOST}:${PORT}`);
   });
 }
 

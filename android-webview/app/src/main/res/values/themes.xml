@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Skillvex" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/skillvex_bg</item>
+        <item name="android:statusBarColor">@color/skillvex_bg</item>
+        <item name="android:navigationBarColor">@color/skillvex_bg</item>
+    </style>
+
+    <style name="Theme.Skillvex.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/skillvex_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.Skillvex</item>
+    </style>
+</resources>

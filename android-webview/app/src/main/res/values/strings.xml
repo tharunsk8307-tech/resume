@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Skillvex</string>
+    <string name="download_channel_name">Downloads</string>
+    <string name="download_channel_desc">Notifications for downloaded resumes and cover letters</string>
+</resources>

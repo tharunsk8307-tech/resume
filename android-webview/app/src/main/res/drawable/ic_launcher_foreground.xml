@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Clean geometric "S" ribbon mark (easy to replace with your own logo later) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M62,28 L44,28 C35.16,28 28,35.16 28,44 C28,52.84 35.16,60 44,60 L60,60 C63.31,60 66,62.69 66,66 C66,69.31 63.31,72 60,72 L30,72 L30,84 L60,84 C69.94,84 78,75.94 78,66 C78,56.06 69.94,48 60,48 L44,48 C41.79,48 40,46.21 40,44 C40,41.79 41.79,40 44,40 L62,40 Z" />
+    <!-- Mint-teal accent tip -->
+    <path
+        android:fillColor="#00E5C0"
+        android:pathData="M62,28 L76,40 L62,40 Z" />
+</vector>
