@@ -2,8 +2,7 @@ name: Build Skillvex Android APK
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -23,38 +22,21 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install and verify Android SDK 35
-        run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-          test -d "$ANDROID_HOME/platforms/android-35"
-          test -d "$ANDROID_HOME/build-tools/35.0.0"
-          echo "Verified Android SDK 35 and Build Tools 35.0.0 in $ANDROID_HOME"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Verify fixed debug keystore and optional .env
-        run: |
-          test -f "android-webview/app/debug.keystore"
-          keytool -list -v \
-            -keystore "android-webview/app/debug.keystore" \
-            -storepass android \
-            -alias androiddebugkey | grep -E "SHA1:|SHA256:"
-          if [ ! -f "android-webview/.env" ]; then
-            touch "android-webview/.env"
-          fi
-
       - name: Use fixed debug keystore
         run: |
+          KS=debug.keystore
+          [ -f "$KS" ] || KS=android-webview/debug.keystore
+          if [ ! -f "$KS" ]; then echo "debug.keystore not found in repo"; exit 1; fi
           mkdir -p "$HOME/.android"
-          cp debug.keystore "$HOME/.android/debug.keystore"
-          cp debug.keystore android-webview/debug.keystore
+          cp "$KS" "$HOME/.android/debug.keystore"
+          cp -n "$KS" android-webview/debug.keystore || true
+          touch android-webview/.env
+          keytool -list -v -keystore "$KS" -storepass android | grep SHA1
 
       - name: Build Debug APK
         working-directory: android-webview
@@ -66,4 +48,3 @@ jobs:
           name: skillvex-apk
           path: android-webview/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 30
