@@ -25,6 +25,8 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +39,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
@@ -47,6 +51,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -97,6 +102,7 @@ fun SkillvexWebViewScreen(
     var hasMainFrameError by remember { mutableStateOf(false) }
     var lastFailedUrl by remember { mutableStateOf(BuildConfig.HOME_URL) }
     var showExitDialog by remember { mutableStateOf(false) }
+    var showBackToTop by remember { mutableStateOf(false) }
     var pendingFileCallback by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
@@ -355,6 +361,10 @@ fun SkillvexWebViewScreen(
                         }
                     }
 
+                    setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                        showBackToTop = scrollY > 600
+                    }
+
                     loadUrl(BuildConfig.HOME_URL)
                 }
 
@@ -419,6 +429,32 @@ fun SkillvexWebViewScreen(
                     }
                 },
             )
+        }
+
+        // In-app Back-to-Top Floating Button (clears mobile bottom navigation bar)
+        AnimatedVisibility(
+            visible = showBackToTop && !hasMainFrameError && !isFirstPageLoading && isConnected,
+            enter = fadeIn() + scaleIn(),
+            exit = fadeOut() + scaleOut(),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 84.dp),
+        ) {
+            SmallFloatingActionButton(
+                onClick = {
+                    val wv = webViewRef ?: return@SmallFloatingActionButton
+                    wv.evaluateJavascript("window.scrollTo({top: 0, behavior: 'smooth'});", null)
+                    wv.scrollTo(0, 0)
+                },
+                shape = CircleShape,
+                containerColor = Color(0xFF00E5C0),
+                contentColor = Color(0xFF050714),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.KeyboardArrowUp,
+                    contentDescription = "Back to top",
+                )
+            }
         }
 
         // Branded Compose splash overlay

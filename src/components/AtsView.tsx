@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Download, AlertTriangle, CheckCircle2, FileUp, FileText, Target, Copy } from 'lucide-react';
 import { apiPost, apiUploadFile } from '../lib/api.ts';
+import { exportAtsReportToPdf } from '../lib/exportDocs.ts';
 import { AtsResultSkeleton } from './Skeletons.tsx';
 import type { AtsAnalysisRecord, ResumeRecord } from '../shared/types.ts';
 
@@ -75,31 +76,12 @@ export function AtsView({
   };
 
   const downloadReport = (a: AtsAnalysisRecord) => {
-    const lines = [
-      `ATS Report: ${a.resumeTitle}`,
-      `Estimated Compatibility Score: ${a.overallScore} / 100`,
-      '',
-      'CATEGORIES:',
-      ...a.report.categories.map((c) => `- ${c.name}: ${c.score}/100 (${c.notes})`),
-      '',
-      'MISSING KEYWORDS:',
-      a.report.missingKeywords.join(', ') || 'None flagged',
-      '',
-      'ISSUES:',
-      ...a.report.formattingIssues.map((i) => `[${i.severity.toUpperCase()}] ${i.section}: ${i.issue} -> ${i.fix}`),
-      '',
-      'RECOMMENDATIONS:',
-      ...a.report.recommendations.map((r) => `- ${r}`),
-      '',
-      `Note: ${a.report.disclaimer}`,
-    ];
-    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `ats-report-${a.resumeTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`;
-    link.click();
-    URL.revokeObjectURL(url);
+    try {
+      exportAtsReportToPdf(a);
+      onNotify('Downloaded styled ATS PDF report.');
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Unable to export ATS PDF.');
+    }
   };
 
   return (
@@ -238,7 +220,7 @@ export function AtsView({
                     className="h-9 px-4 rounded-full border border-slate-200 dark:border-indigo-400/25 bg-white/70 dark:bg-white/[0.05] text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-colors hover:dark:bg-white/[0.1]"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Download Report</span>
+                    <span>Download PDF</span>
                   </button>
                 </div>
               </div>

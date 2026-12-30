@@ -8,7 +8,7 @@ import {
   Paragraph,
   TextRun,
 } from 'docx';
-import type { ResumeData, ResumeSectionKey, ResumeStyle } from '../shared/types.ts';
+import type { AtsAnalysisRecord, ResumeData, ResumeSectionKey, ResumeStyle } from '../shared/types.ts';
 import { SECTION_LABELS } from '../shared/sampleResume.ts';
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -584,4 +584,196 @@ export async function exportCoverLetterToDocx(title: string, content: string) {
   });
   const blob = await Packer.toBlob(doc);
   downloadBlob(blob, `${safeName(title)}.docx`);
+}
+
+export function exportAtsReportToPdf(analysis: AtsAnalysisRecord) {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 44;
+  const maxWidth = pageWidth - margin * 2;
+  let y = 0;
+
+  const ensureSpace = (needed: number) => {
+    if (y + needed > pageHeight - 48) {
+      doc.addPage();
+      y = 48;
+    }
+  };
+
+  // Branded Header Band
+  doc.setFillColor('#0B0F24');
+  doc.rect(0, 0, pageWidth, 118, 'F');
+  doc.setFillColor('#00E5C0');
+  doc.rect(0, 118, pageWidth, 3, 'F');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor('#00E5C0');
+  doc.text('SKILLVEX  ·  ATS COMPATIBILITY REPORT', margin, 38);
+
+  doc.setFontSize(18);
+  doc.setTextColor('#FFFFFF');
+  const titleLines = doc.splitTextToSize(analysis.resumeTitle || 'Resume Audit', maxWidth - 110);
+  doc.text(titleLines.slice(0, 2), margin, 64);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor('#94A3B8');
+  doc.text(`Generated ${new Date(analysis.createdAt).toLocaleDateString()}`, margin, 98);
+
+  // Score Badge
+  const badgeX = pageWidth - margin - 88;
+  doc.setFillColor('#1A2142');
+  doc.roundedRect(badgeX, 24, 88, 70, 10, 10, 'F');
+  doc.setDrawColor('#7C3AED');
+  doc.setLineWidth(1.2);
+  doc.roundedRect(badgeX, 24, 88, 70, 10, 10, 'S');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(26);
+  doc.setTextColor('#FFFFFF');
+  doc.text(String(analysis.overallScore), badgeX + 44, 62, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor('#C4B5FD');
+  doc.text('OUT OF 100', badgeX + 44, 79, { align: 'center' });
+
+  y = 148;
+
+  const drawSectionTitle = (label: string) => {
+    ensureSpace(32);
+    y += 10;
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor('#4C1D95');
+    doc.text(label.toUpperCase(), margin, y);
+    y += 5;
+    doc.setDrawColor('#DDD6FE');
+    doc.setLineWidth(0.9);
+    doc.line(margin, y, pageWidth - margin, y);
+    y += 14;
+  };
+
+  // Category Breakdown with Visual Progress Bars
+  drawSectionTitle('Category Breakdown');
+  for (const cat of analysis.report.categories) {
+    const notesLines = doc.splitTextToSize(cat.notes || '', maxWidth);
+    ensureSpace(30 + notesLines.length * 11);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor('#0F172A');
+    doc.text(cat.name, margin, y);
+
+    doc.setTextColor('#6D28D9');
+    doc.text(`${cat.score} / 100`, pageWidth - margin, y, { align: 'right' });
+    y += 6;
+
+    const pct = Math.max(0, Math.min(100, cat.score)) / 100;
+    doc.setFillColor('#E2E8F0');
+    doc.roundedRect(margin, y, maxWidth, 6, 3, 3, 'F');
+    doc.setFillColor(cat.score >= 80 ? '#10B981' : cat.score >= 60 ? '#7C3AED' : '#F59E0B');
+    if (pct > 0) doc.roundedRect(margin, y, Math.max(6, maxWidth * pct), 6, 3, 3, 'F');
+    y += 16;
+
+    if (cat.notes) {
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor('#475569');
+      doc.text(notesLines, margin, y);
+      y += notesLines.length * 11 + 6;
+    }
+  }
+
+  // Missing Keywords
+  drawSectionTitle('Missing Keywords');
+  const keywordText =
+    analysis.report.missingKeywords.length > 0
+      ? analysis.report.missingKeywords.join('   ·   ')
+      : 'No notable keyword gaps flagged.';
+  const kwLines = doc.splitTextToSize(keywordText, maxWidth);
+  ensureSpace(kwLines.length * 12 + 12);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor('#1E293B');
+  doc.text(kwLines, margin, y);
+  y += kwLines.length * 12 + 12;
+
+  // Formatting & Structural Findings
+  drawSectionTitle('Formatting & Structural Findings');
+  if (analysis.report.formattingIssues.length === 0) {
+    ensureSpace(18);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor('#047857');
+    doc.text('No critical formatting issues detected.', margin, y);
+    y += 18;
+  } else {
+    for (const issue of analysis.report.formattingIssues) {
+      const issueLines = doc.splitTextToSize(issue.issue, maxWidth);
+      const fixLines = doc.splitTextToSize(`Suggested fix: ${issue.fix}`, maxWidth);
+      ensureSpace(18 + (issueLines.length + fixLines.length) * 11);
+
+      const sevColor =
+        issue.severity === 'high' ? '#DC2626' : issue.severity === 'medium' ? '#D97706' : '#475569';
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(sevColor);
+      doc.text(`[${issue.severity.toUpperCase()}]  ${issue.section}`, margin, y);
+      y += 12;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      doc.setTextColor('#0F172A');
+      doc.text(issueLines, margin, y);
+      y += issueLines.length * 11.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setTextColor('#475569');
+      doc.text(fixLines, margin, y);
+      y += fixLines.length * 11 + 10;
+    }
+  }
+
+  // Improvement Checklist
+  if (analysis.report.checklist?.length > 0) {
+    drawSectionTitle('Improvement Checklist');
+    for (const entry of analysis.report.checklist) {
+      const itemLines = doc.splitTextToSize(`${entry.done ? '[✓]' : '[ ]'}  ${entry.item}`, maxWidth);
+      ensureSpace(itemLines.length * 12 + 4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(entry.done ? '#047857' : '#334155');
+      doc.text(itemLines, margin, y);
+      y += itemLines.length * 12 + 4;
+    }
+  }
+
+  // Recommendations
+  if (analysis.report.recommendations?.length > 0) {
+    drawSectionTitle('Recommendations');
+    for (const rec of analysis.report.recommendations) {
+      const recLines = doc.splitTextToSize(`•  ${rec}`, maxWidth);
+      ensureSpace(recLines.length * 12 + 4);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9.5);
+      doc.setTextColor('#1E293B');
+      doc.text(recLines, margin, y);
+      y += recLines.length * 12 + 4;
+    }
+  }
+
+  // Disclaimer Footer
+  if (analysis.report.disclaimer) {
+    const discLines = doc.splitTextToSize(analysis.report.disclaimer, maxWidth);
+    ensureSpace(discLines.length * 10 + 18);
+    y += 10;
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(8);
+    doc.setTextColor('#64748B');
+    doc.text(discLines, margin, y);
+  }
+
+  doc.save(`ats-report-${safeName(analysis.resumeTitle)}.pdf`);
 }

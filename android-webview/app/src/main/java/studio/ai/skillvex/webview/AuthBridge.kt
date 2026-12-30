@@ -89,9 +89,12 @@ class AuthBridge(
             if (!isAllowedOrigin(webView.url)) return@post
             val quotedToken = JSONObject.quote(idToken)
             webView.evaluateJavascript(
-                "if (typeof window.onNativeGoogleToken === 'function') { window.onNativeGoogleToken($quotedToken); }",
-                null,
-            )
+                "if (typeof window.onNativeGoogleToken === 'function') { window.onNativeGoogleToken($quotedToken); 'ok'; } else { 'missing'; }",
+            ) { result ->
+                if (result == "\"missing\"") {
+                    showToast("Sign-in handler not ready. Please reload the page and try again.")
+                }
+            }
         }
     }
 
@@ -99,7 +102,8 @@ class AuthBridge(
         if (url.isNullOrBlank()) return false
         val uri = Uri.parse(url)
         return uri.scheme.equals("https", ignoreCase = true) &&
-            uri.host.equals(BuildConfig.ALLOWED_HOST, ignoreCase = true)
+            uri.host.equals(BuildConfig.ALLOWED_HOST, ignoreCase = true) &&
+            (uri.port == -1 || uri.port == 443)
     }
 
     private fun showToast(message: String) {

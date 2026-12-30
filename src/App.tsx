@@ -124,6 +124,18 @@ function StudioApp() {
   }, [darkMode]);
 
   useEffect(() => {
+    if (!mobileMenu) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [mobileMenu]);
+
+  useEffect(() => {
     return onAuthStateChanged(auth, (u) => {
       setFbUser(u);
       setAuthReady(true);
@@ -529,25 +541,26 @@ function StudioApp() {
       {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileMenu && (
-          <div className="no-print fixed inset-0 z-50 lg:hidden flex">
-            <motion.div
-              initial={{ x: -270, opacity: 0.9 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: -270, opacity: 0.9 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-              className="w-64 bg-white dark:bg-transparent dark:sv-sidebar-ambient h-full border-r border-slate-200 dark:border-indigo-400/20 shadow-2xl"
-            >
-              {SidebarContent}
-            </motion.div>
+          <div className="no-print fixed inset-0 z-[100] lg:hidden">
             <motion.button
               type="button"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
               aria-label="Close navigation"
               onClick={() => setMobileMenu(false)}
-              className="flex-1 bg-black/60 backdrop-blur-xs"
+              className="fixed inset-0 z-[100] bg-[rgba(0,0,0,0.7)] cursor-default"
             />
+            <motion.div
+              initial={{ x: -270, opacity: 1 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: -270, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+              className="fixed inset-y-0 left-0 z-[110] w-64 h-full bg-[#0B0F1F] backdrop-blur-none border-r border-indigo-400/20 shadow-2xl overflow-y-auto overscroll-contain"
+            >
+              {SidebarContent}
+            </motion.div>
           </div>
         )}
       </AnimatePresence>
@@ -621,7 +634,7 @@ function StudioApp() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8 max-w-[1440px] w-full mx-auto">
           <AnimatePresence mode="wait">
             <motion.div
               key={route}
@@ -805,6 +818,7 @@ function StudioApp() {
           {route === 'portfolio' && (
             <PortfolioView
               user={profile}
+              resumes={resumes}
               portfolio={portfolio}
               onSave={setPortfolio}
               onNotify={notify}
@@ -850,6 +864,58 @@ function StudioApp() {
         </main>
       </div>
 
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile quick navigation"
+        className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/80 dark:border-indigo-400/20 bg-white/95 dark:bg-[#0B0F1F]/95 backdrop-blur-lg"
+      >
+        <div className="grid grid-cols-5 h-16 px-1">
+          {([
+            { id: 'dashboard', label: 'Home', icon: LayoutDashboard },
+            { id: 'editor', label: 'Editor', icon: FileText },
+            { id: 'ats', label: 'ATS', icon: FileSearch },
+            { id: 'tracker', label: 'Tracker', icon: Briefcase },
+          ] as const).map((item) => {
+            const Icon = item.icon;
+            const active = route === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setRoute(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'text-violet-600 dark:text-teal-300'
+                    : 'text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="sv-mobile-tab-bar"
+                    transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                    className="absolute top-0 w-10 h-0.5 rounded-full bg-violet-600 dark:bg-teal-300"
+                  />
+                )}
+                <Icon className="w-5 h-5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMobileMenu(true)}
+            className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors cursor-pointer ${
+              mobileMenu
+                ? 'text-violet-600 dark:text-teal-300'
+                : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            <Menu className="w-5 h-5" />
+            <span>Menu</span>
+          </button>
+        </div>
+      </nav>
+
       <AnimatePresence>
         {toast && (
           <motion.div
@@ -857,7 +923,7 @@ function StudioApp() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ duration: 0.2 }}
-            className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#0B0F24]/95 backdrop-blur-xl text-white text-xs font-medium border border-violet-400/35 shadow-[0_0_30px_rgba(124,58,237,0.45)]"
+            className="no-print fixed bottom-20 lg:bottom-5 right-4 lg:right-5 z-50 px-4 py-2.5 rounded-xl bg-[#0B0F24]/95 backdrop-blur-xl text-white text-xs font-medium border border-violet-400/35 shadow-[0_0_30px_rgba(124,58,237,0.45)]"
           >
             {toast}
           </motion.div>

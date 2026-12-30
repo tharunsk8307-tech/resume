@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, FileDown, Plus, Trash2 } from 'lucide-react';
 import { apiPut } from '../lib/api.ts';
-import type { PortfolioContent, PortfolioRecord, UserProfile } from '../shared/types.ts';
+import type { PortfolioContent, PortfolioRecord, ResumeRecord, UserProfile } from '../shared/types.ts';
 
 export function PortfolioView({
   user,
+  resumes,
   portfolio,
   onSave,
   onNotify,
 }: {
   user: UserProfile;
+  resumes: ResumeRecord[];
   portfolio: PortfolioRecord | null;
   onSave: (p: PortfolioRecord) => void;
   onNotify: (msg: string) => void;
@@ -22,6 +24,7 @@ export function PortfolioView({
   const [slug, setSlug] = useState(portfolio?.slug ?? defaultSlug);
   const [theme, setTheme] = useState<'editorial' | 'midnight' | 'minimal'>(portfolio?.theme ?? 'midnight');
   const [isPublic, setIsPublic] = useState(portfolio?.isPublic ?? false);
+  const [importResumeId, setImportResumeId] = useState(resumes[0]?.id ?? '');
   const [content, setContent] = useState<PortfolioContent>(
     portfolio?.content ?? {
       displayName: user.fullName || '',
@@ -40,6 +43,53 @@ export function PortfolioView({
     },
   );
   const [saving, setSaving] = useState(false);
+
+  const importFromResume = () => {
+    const resume = resumes.find((r) => r.id === importResumeId);
+    if (!resume) {
+      onNotify('Select a resume to import from first.');
+      return;
+    }
+    const d = resume.data;
+    const mergedSkills = Array.from(
+      new Set([...(d.technicalSkills ?? []), ...(d.softSkills ?? [])].map((s) => s.trim()).filter(Boolean)),
+    );
+    const mappedExperience = [...(d.experience ?? []), ...(d.internships ?? [])].map((exp) => ({
+      role: exp.role || '',
+      company: exp.company || '',
+      period: [exp.startDate, exp.current ? 'Present' : exp.endDate].filter(Boolean).join(' – '),
+      summary: (exp.bullets ?? []).filter(Boolean).join(' '),
+    }));
+    const mappedEducation = (d.education ?? []).map((edu) => ({
+      degree: edu.degree || '',
+      school: edu.school || '',
+      period: [edu.startDate, edu.endDate].filter(Boolean).join(' – '),
+    }));
+    const mappedProjects = (d.projects ?? []).map((proj) => ({
+      id: proj.id || crypto.randomUUID(),
+      title: proj.name || '',
+      tech: proj.tech || '',
+      description: [proj.description, ...(proj.bullets ?? []).filter(Boolean)].filter(Boolean).join(' '),
+      link: proj.link || '',
+    }));
+
+    setContent({
+      displayName: d.personal.fullName || content.displayName,
+      headline: d.personal.headline || content.headline,
+      bio: d.summary || d.objective || content.bio,
+      email: d.personal.email || content.email,
+      location: d.personal.location || content.location,
+      website: d.personal.website || content.website,
+      github: d.personal.github || content.github,
+      linkedin: d.personal.linkedin || content.linkedin,
+      skills: mergedSkills.length > 0 ? mergedSkills : content.skills,
+      achievements: (d.achievements ?? []).filter(Boolean),
+      experience: mappedExperience,
+      education: mappedEducation,
+      projects: mappedProjects,
+    });
+    onNotify(`Imported details from "${resume.title}". Remember to Save Portfolio.`);
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -68,7 +118,7 @@ export function PortfolioView({
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight">Portfolio Builder</h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Publish a clean personal portfolio page powered by your projects and skills.
+            Publish a clean personal portfolio page powered by your resume, projects, and skills.
           </p>
         </div>
         <button
@@ -80,6 +130,41 @@ export function PortfolioView({
           {saving ? 'Saving…' : 'Save Portfolio'}
         </button>
       </div>
+
+      {/* One-Click Import from Resume */}
+      {resumes.length > 0 && (
+        <div className="p-4 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-violet-400/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <p className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <FileDown className="w-3.5 h-3.5 text-violet-400" />
+              <span>Import from a saved resume</span>
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Fill your bio, links, skills, projects, experience, education, and achievements in one click.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <select
+              value={importResumeId}
+              onChange={(e) => setImportResumeId(e.target.value)}
+              className="h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs max-w-[200px]"
+            >
+              {resumes.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.title}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={importFromResume}
+              className="h-9 px-4 rounded-full sv-neon-btn text-white text-xs font-medium whitespace-nowrap cursor-pointer"
+            >
+              Import
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-6 p-6 rounded-xl bg-white dark:bg-[#0B0F24]/80 dark:backdrop-blur-xl border border-slate-200 dark:border-indigo-400/20 shadow-sm dark:shadow-[0_12px_40px_-22px_rgba(124,58,237,0.35)] space-y-4">
@@ -191,9 +276,10 @@ export function PortfolioView({
             className="w-full h-9 px-3 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
           />
 
+          {/* Projects */}
           <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-indigo-400/18">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold">Projects</span>
+              <span className="text-xs font-semibold">Projects ({content.projects.length})</span>
               <button
                 type="button"
                 onClick={() =>
@@ -274,6 +360,175 @@ export function PortfolioView({
               </div>
             ))}
           </div>
+
+          {/* Experience */}
+          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-indigo-400/18">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold">Experience ({content.experience.length})</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setContent((c) => ({
+                    ...c,
+                    experience: [...c.experience, { role: '', company: '', period: '', summary: '' }],
+                  }))
+                }
+                className="text-xs text-violet-600 dark:text-violet-300 flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add role</span>
+              </button>
+            </div>
+            {content.experience.map((exp, idx) => (
+              <div key={idx} className="p-3 rounded-lg border border-slate-200 dark:border-indigo-400/18 space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    value={exp.role}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        experience: c.experience.map((x, i) => (i === idx ? { ...x, role: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Role"
+                    className="flex-1 h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setContent((c) => ({ ...c, experience: c.experience.filter((_, i) => i !== idx) }))
+                    }
+                    className="p-1 text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={exp.company}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        experience: c.experience.map((x, i) => (i === idx ? { ...x, company: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Company"
+                    className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                  <input
+                    value={exp.period}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        experience: c.experience.map((x, i) => (i === idx ? { ...x, period: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Period (e.g. 2023 – Present)"
+                    className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                </div>
+                <textarea
+                  rows={2}
+                  value={exp.summary}
+                  onChange={(e) =>
+                    setContent((c) => ({
+                      ...c,
+                      experience: c.experience.map((x, i) => (i === idx ? { ...x, summary: e.target.value } : x)),
+                    }))
+                  }
+                  placeholder="Key highlights"
+                  className="w-full p-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Education */}
+          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-indigo-400/18">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold">Education ({content.education.length})</span>
+              <button
+                type="button"
+                onClick={() =>
+                  setContent((c) => ({
+                    ...c,
+                    education: [...c.education, { degree: '', school: '', period: '' }],
+                  }))
+                }
+                className="text-xs text-violet-600 dark:text-violet-300 flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add degree</span>
+              </button>
+            </div>
+            {content.education.map((edu, idx) => (
+              <div key={idx} className="p-3 rounded-lg border border-slate-200 dark:border-indigo-400/18 space-y-2">
+                <div className="flex gap-2">
+                  <input
+                    value={edu.degree}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        education: c.education.map((x, i) => (i === idx ? { ...x, degree: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Degree / Program"
+                    className="flex-1 h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setContent((c) => ({ ...c, education: c.education.filter((_, i) => i !== idx) }))
+                    }
+                    className="p-1 text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    value={edu.school}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        education: c.education.map((x, i) => (i === idx ? { ...x, school: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="University / School"
+                    className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                  <input
+                    value={edu.period}
+                    onChange={(e) =>
+                      setContent((c) => ({
+                        ...c,
+                        education: c.education.map((x, i) => (i === idx ? { ...x, period: e.target.value } : x)),
+                      }))
+                    }
+                    placeholder="Years"
+                    className="w-full h-8 px-2 rounded bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Achievements */}
+          <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-indigo-400/18">
+            <label className="text-xs font-semibold block">Achievements (one per line)</label>
+            <textarea
+              rows={3}
+              value={content.achievements.join('\n')}
+              onChange={(e) =>
+                setContent((c) => ({
+                  ...c,
+                  achievements: e.target.value.split('\n').filter((line) => line.trim().length > 0),
+                }))
+              }
+              placeholder="Winner, Smart India Hackathon 2025…"
+              className="w-full p-2.5 rounded-lg bg-slate-50 dark:bg-white/[0.04] border border-slate-200 dark:border-indigo-300/20 text-xs"
+            />
+          </div>
         </div>
 
         {/* Live Preview */}
@@ -282,7 +537,7 @@ export function PortfolioView({
           initial={{ opacity: 0.7, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25 }}
-          className={`sv-card-hover lg:col-span-6 rounded-xl border p-5 sm:p-8 space-y-7 transition-colors ${
+          className={`sv-card-hover lg:col-span-6 rounded-xl border p-5 sm:p-8 space-y-7 transition-colors h-fit lg:sticky lg:top-24 ${
             theme === 'midnight'
               ? 'bg-[#050816] border-indigo-400/25 text-slate-100'
               : theme === 'editorial'
@@ -361,6 +616,64 @@ export function PortfolioView({
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+          {content.experience.length > 0 && (
+            <div className="space-y-3">
+              <h3
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  theme === 'editorial' ? 'text-[#7A7062]' : 'text-slate-400'
+                }`}
+              >
+                Experience
+              </h3>
+              <div className="space-y-2.5">
+                {content.experience.map((exp, idx) => (
+                  <div key={idx} className="text-xs space-y-0.5">
+                    <p className="font-semibold">
+                      {exp.role || 'Role'}
+                      {exp.company ? ` · ${exp.company}` : ''}
+                    </p>
+                    {exp.period && <p className="opacity-60">{exp.period}</p>}
+                    {exp.summary && <p className="opacity-85 leading-relaxed">{exp.summary}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {content.education.length > 0 && (
+            <div className="space-y-2">
+              <h3
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  theme === 'editorial' ? 'text-[#7A7062]' : 'text-slate-400'
+                }`}
+              >
+                Education
+              </h3>
+              <div className="space-y-2">
+                {content.education.map((edu, idx) => (
+                  <div key={idx} className="text-xs">
+                    <p className="font-semibold">{edu.degree || 'Degree'}</p>
+                    <p className="opacity-70">{[edu.school, edu.period].filter(Boolean).join(' · ')}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {content.achievements.length > 0 && (
+            <div className="space-y-2">
+              <h3
+                className={`text-xs font-semibold uppercase tracking-wider ${
+                  theme === 'editorial' ? 'text-[#7A7062]' : 'text-slate-400'
+                }`}
+              >
+                Achievements
+              </h3>
+              <ul className="space-y-1 text-xs opacity-85 list-disc list-inside">
+                {content.achievements.map((a, idx) => (
+                  <li key={idx}>{a}</li>
+                ))}
+              </ul>
             </div>
           )}
           {content.skills.length > 0 && (
