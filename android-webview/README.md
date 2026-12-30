@@ -30,17 +30,23 @@ Native Android wrapper for **`https://skillvex.ai.studio`** built with Kotlin, J
   - `POST_NOTIFICATIONS` (Android 13+ runtime prompt only on download)
   - `WRITE_EXTERNAL_STORAGE` capped at `maxSdkVersion="28"` (Android 8–9 only; Android 10+ uses `MediaStore.Downloads` with zero storage permission)
 
-## Google Sign-In (Chrome Custom Tabs OAuth — Built In!)
-This app intentionally **does not fake or spoof the WebView User-Agent**. Instead, **Google Sign-In is wired through Chrome Custom Tabs + App Links**:
+## Google Sign-In (Native Credential Manager — Built In!)
+This app intentionally **does not fake or spoof the WebView User-Agent** and does not open an external browser tab. Instead, it uses **Android Credential Manager** natively:
 
-1. Tapping **Continue with Google** inside the Android app calls `SkillvexAuthBridge.openGoogleSignIn()`, opening `https://skillvex.ai.studio/?mobileOAuthStart=1` in Chrome Custom Tabs.
-2. After Google Sign-In finishes in Chrome, the server creates a **single-use, 2-minute hashed code** (`POST /api/auth/mobile-oauth/create-code`) and redirects to `/auth/mobile-callback?code=...`.
-3. Android returns to `MainActivity`, loads `/?mobileAuthCode=...` inside the WebView, and exchanges the code once (`POST /api/auth/mobile-oauth/exchange`) to sign you in.
+1. Strictly on **`https://skillvex.ai.studio`**, the WebView exposes **`window.SkillvexAndroid.signInWithGoogle()`**.
+2. When tapped, the app opens the native Android Google account picker using `serverClientId`:
+   `260157544299-gjvqnn2qu9ov2m6vbemd7o8rep3btqt2.apps.googleusercontent.com`
+3. After the user picks an account, the app passes the Google ID token back into the WebView via:
+   `window.onNativeGoogleToken(idToken)`
+4. The web app signs into Firebase using `signInWithCredential(auth, GoogleAuthProvider.credential(idToken))`.
 
-### Final Setup for Automatic Verified App Links
-- Set **`ANDROID_SHA256_FINGERPRINTS`** in your web app environment/Secrets to your debug and/or release keystore SHA-256 fingerprint(s) (comma-separated).
-- Your server automatically serves **`/.well-known/assetlinks.json`** for package **`studio.ai.skillvex`**.
-- Even before configuring SHA-256, the callback page includes a **Return to Skillvex App** button using the `skillvex://auth-callback` fallback link.
+### Fixed Debug Keystore Fingerprint (Add to Firebase Console)
+Debug builds (both locally and on GitHub Actions) are signed with the fixed keystore at **`android-webview/app/debug.keystore`** (`alias: androiddebugkey`, `password: android`):
+- **Package name:** `studio.ai.skillvex`
+- **SHA-1:** `91:B1:92:C7:BF:D4:3E:10:2E:E3:9F:BA:5F:46:34:24:58:6E:01:54`
+- **SHA-256:** `B3:D1:8A:19:54:3D:35:D4:38:31:88:F5:C5:02:A6:2A:15:6B:50:1A:60:DE:52:FD:8D:EF:9C:CE:CB:20:F8:A9`
+
+Add an Android app in **Firebase Console → Project settings → Your apps** with package name `studio.ai.skillvex` and paste the **SHA-1** above so native Google Sign-In works across every GitHub Actions build.
 
 
 ## Building Locally (Optional)

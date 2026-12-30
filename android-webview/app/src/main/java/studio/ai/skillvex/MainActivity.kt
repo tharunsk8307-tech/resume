@@ -1,7 +1,6 @@
 package studio.ai.skillvex
 
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -12,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -20,8 +18,6 @@ import studio.ai.skillvex.ui.SkillvexWebViewScreen
 import studio.ai.skillvex.webview.DownloadHelper
 
 class MainActivity : ComponentActivity() {
-
-    private val pendingAuthUrl = mutableStateOf<String?>(null)
 
     private val permissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { /* Handled gracefully */ }
@@ -32,7 +28,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         DownloadHelper.ensureNotificationChannel(this)
-        handleOAuthIntent(intent)
 
         setContent {
             MaterialTheme(
@@ -43,19 +38,12 @@ class MainActivity : ComponentActivity() {
                 ),
             ) {
                 SkillvexWebViewScreen(
-                    pendingAuthUrl = pendingAuthUrl.value,
-                    onConsumeAuthUrl = { pendingAuthUrl.value = null },
+                    activity = this,
                     onRequestNotificationPermission = ::requestDownloadPermissionsIfNeeded,
                     onExitApp = { finish() },
                 )
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        handleOAuthIntent(intent)
     }
 
     override fun onPause() {
@@ -66,26 +54,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         CookieManager.getInstance().flush()
-    }
-
-    private fun handleOAuthIntent(intent: Intent?) {
-        val data = intent?.data ?: return
-        val scheme = data.scheme?.lowercase().orEmpty()
-        val host = data.host?.lowercase().orEmpty()
-        val path = data.path.orEmpty()
-
-        val isHttpsCallback =
-            scheme == "https" && host == BuildConfig.ALLOWED_HOST.lowercase() && path.startsWith("/auth/mobile-callback")
-        val isCustomSchemeCallback =
-            scheme == "skillvex" && host == "auth-callback"
-
-        if (isHttpsCallback || isCustomSchemeCallback) {
-            val code = data.getQueryParameter("code")
-            if (!code.isNullOrBlank()) {
-                val encoded = android.net.Uri.encode(code)
-                pendingAuthUrl.value = "${BuildConfig.HOME_URL}/?mobileAuthCode=$encoded"
-            }
-        }
     }
 
     private fun requestDownloadPermissionsIfNeeded() {

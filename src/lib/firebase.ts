@@ -2,11 +2,21 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import {
   getAuth,
   GoogleAuthProvider,
+  signInWithCredential,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type { UserProfile } from '../shared/types.ts';
+
+declare global {
+  interface Window {
+    SkillvexAndroid?: {
+      signInWithGoogle?: () => void;
+    };
+    onNativeGoogleToken?: (idToken: string) => Promise<void>;
+  }
+}
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 export const auth = getAuth(app);
@@ -28,6 +38,26 @@ export const signInWithGoogle = () => {
   localSessionToken = null;
   return signInWithPopup(auth, googleAuthProvider);
 };
+
+export const signInWithNativeGoogleToken = async (idToken: string) => {
+  if (!idToken || typeof idToken !== 'string') {
+    throw new Error('Missing Google ID token.');
+  }
+  localSessionToken = null;
+  const credential = GoogleAuthProvider.credential(idToken);
+  return signInWithCredential(auth, credential);
+};
+
+if (typeof window !== 'undefined') {
+  window.onNativeGoogleToken = async (idToken: string) => {
+    try {
+      await signInWithNativeGoogleToken(idToken);
+      window.dispatchEvent(new CustomEvent('skillvex:native-google-done'));
+    } catch (err) {
+      window.dispatchEvent(new CustomEvent('skillvex:native-google-error', { detail: err }));
+    }
+  };
+}
 
 async function parseAuthJson<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));

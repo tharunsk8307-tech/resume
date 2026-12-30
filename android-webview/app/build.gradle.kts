@@ -17,9 +17,26 @@ android {
 
         buildConfigField("String", "HOME_URL", "\"https://skillvex.ai.studio\"")
         buildConfigField("String", "ALLOWED_HOST", "\"skillvex.ai.studio\"")
+        buildConfigField(
+            "String",
+            "WEB_CLIENT_ID",
+            "\"260157544299-gjvqnn2qu9ov2m6vbemd7o8rep3btqt2.apps.googleusercontent.com\""
+        )
+    }
+
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -60,6 +77,11 @@ dependencies {
     implementation("androidx.browser:browser:1.8.0")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.webkit:webkit:1.12.1")
+
+    // Native Google Sign-In via Android Credential Manager
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

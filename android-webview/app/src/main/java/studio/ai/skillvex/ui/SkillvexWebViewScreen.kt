@@ -17,6 +17,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -81,8 +82,7 @@ import studio.ai.skillvex.webview.DownloadHelper
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun SkillvexWebViewScreen(
-    pendingAuthUrl: String? = null,
-    onConsumeAuthUrl: () -> Unit = {},
+    activity: ComponentActivity,
     onRequestNotificationPermission: () -> Unit,
     onExitApp: () -> Unit,
 ) {
@@ -142,17 +142,6 @@ fun SkillvexWebViewScreen(
         }
     }
 
-    // Load authenticated callback URL returned from Chrome Custom Tabs OAuth
-    LaunchedEffect(pendingAuthUrl, webViewRef) {
-        val target = pendingAuthUrl
-        val wv = webViewRef
-        if (target != null && wv != null) {
-            hasMainFrameError = false
-            wv.loadUrl(target)
-            onConsumeAuthUrl()
-        }
-    }
-
     BackHandler {
         val webView = webViewRef
         if (webView != null && webView.canGoBack()) {
@@ -204,7 +193,7 @@ fun SkillvexWebViewScreen(
                         BlobDownloadBridge.BRIDGE_NAME,
                     )
                     addJavascriptInterface(
-                        AuthBridge(ctx) { this },
+                        AuthBridge(activity) { this },
                         AuthBridge.BRIDGE_NAME,
                     )
 
@@ -294,7 +283,6 @@ fun SkillvexWebViewScreen(
                             val host = url?.let { Uri.parse(it).host?.lowercase() }
                             val allowed = BuildConfig.ALLOWED_HOST.lowercase()
                             if (host == allowed || (host != null && host.endsWith(".$allowed"))) {
-                                view.evaluateJavascript(AuthBridge.DETECT_APP_JS, null)
                                 view.evaluateJavascript(BlobDownloadBridge.BLOB_INTERCEPT_JS, null)
                             }
                         }

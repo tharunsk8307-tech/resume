@@ -39,20 +39,13 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Ensure debug keystore and optional .env exist
+      - name: Verify fixed debug keystore and optional .env
         run: |
-          mkdir -p "$HOME/.android"
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -alias androiddebugkey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
+          test -f "android-webview/app/debug.keystore"
+          keytool -list -v \
+            -keystore "android-webview/app/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey | grep -E "SHA1:|SHA256:"
           if [ ! -f "android-webview/.env" ]; then
             touch "android-webview/.env"
           fi

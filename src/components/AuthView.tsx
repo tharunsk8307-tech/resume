@@ -102,6 +102,23 @@ export function AuthView({
     };
   }, [initialVerifyToken]);
 
+  useEffect(() => {
+    const onDone = () => {
+      setGoogleLoading(false);
+    };
+    const onErr = (event: Event) => {
+      setGoogleLoading(false);
+      const detail = (event as CustomEvent<unknown>).detail;
+      setError(friendlyAuthError(detail));
+    };
+    window.addEventListener('skillvex:native-google-done', onDone);
+    window.addEventListener('skillvex:native-google-error', onErr);
+    return () => {
+      window.removeEventListener('skillvex:native-google-done', onDone);
+      window.removeEventListener('skillvex:native-google-error', onErr);
+    };
+  }, []);
+
   const handleAuthError = (err: unknown) => {
     setError(friendlyAuthError(err));
   };
@@ -121,6 +138,16 @@ export function AuthView({
   const handleGoogle = async () => {
     setError('');
     setInfo('');
+    if (window.SkillvexAndroid && typeof window.SkillvexAndroid.signInWithGoogle === 'function') {
+      try {
+        window.SkillvexAndroid.signInWithGoogle();
+        setInfo('Opening Google Sign-In…');
+      } catch (err) {
+        setGoogleLoading(false);
+        handleAuthError(err);
+      }
+      return;
+    }
     if (isSkillvexAndroidWebView()) {
       const bridge = (window as unknown as { SkillvexAuthBridge?: { openGoogleSignIn?: () => void } }).SkillvexAuthBridge;
       bridge?.openGoogleSignIn?.();

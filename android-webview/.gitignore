@@ -10,6 +10,7 @@ local.properties
 *.dex
 *.jks
 *.keystore
+!app/debug.keystore
 .env*
 !.env.example
 google-services.json
