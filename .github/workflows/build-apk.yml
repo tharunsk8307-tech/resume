@@ -57,6 +57,12 @@ jobs:
             touch "android-webview/.env"
           fi
 
+      - name: Use fixed debug keystore
+        run: |
+          mkdir -p "$HOME/.android"
+          cp debug.keystore "$HOME/.android/debug.keystore"
+          cp debug.keystore android-webview/debug.keystore
+
       - name: Build Debug APK
         working-directory: android-webview
         run: gradle --no-daemon --stacktrace assembleDebug
