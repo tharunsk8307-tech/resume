@@ -20,6 +20,12 @@ function isZipBuffer(buf: Buffer): boolean {
   );
 }
 
+function stripPdfPageMarkers(raw: string): string {
+  return raw
+    .replace(/^[ \t]*[-–—]{1,3}[ \t]*\d+[ \t]+of[ \t]+\d+[ \t]*[-–—]{1,3}[ \t]*$/gim, '')
+    .replace(/[ \t]*--[ \t]*\d+[ \t]+of[ \t]+\d+[ \t]*--[ \t]*/gi, '\n');
+}
+
 function normalizeExtractedText(raw: string): string {
   return raw
     .replace(/\r\n/g, '\n')
@@ -67,7 +73,7 @@ export async function extractResumeFileText(
     const parser = new PDFParse({ data: buffer });
     try {
       const result = await parser.getText();
-      extracted = result?.text ?? '';
+      extracted = stripPdfPageMarkers(result?.text ?? '');
     } finally {
       await parser.destroy().catch(() => {});
     }

@@ -76,6 +76,7 @@ export function ResumeEditorView({
   const [importing, setImporting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [uploadedFileName, setUploadedFileName] = useState('');
+  const [importWarning, setImportWarning] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [aiOpen, setAiOpen] = useState(false);
@@ -298,6 +299,7 @@ export function ResumeEditorView({
       setShowImport(false);
       setImportText('');
       setUploadedFileName('');
+      setImportWarning('');
       onNotify('Resume content parsed and applied.');
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Unable to parse resume.');
@@ -309,6 +311,7 @@ export function ResumeEditorView({
   const handleResumeFileUpload = async (file: File | null | undefined) => {
     if (!file) return;
     setUploadingFile(true);
+    setImportWarning('');
     try {
       const res = await apiUploadFile<{
         text: string;
@@ -318,9 +321,19 @@ export function ResumeEditorView({
       }>('/api/resumes/extract-file', file);
       setImportText(res.text);
       setUploadedFileName(`${res.originalName} (${res.charCount.toLocaleString()} chars extracted)`);
-      onNotify(`Extracted text from ${res.originalName}. Review and click Parse into editor.`);
+      if (res.charCount < 200) {
+        setImportWarning('Very little text found. Your PDF may be image-based. Please paste the text manually.');
+      } else {
+        onNotify(`Extracted text from ${res.originalName}. Review and click Parse into editor.`);
+      }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Could not read resume file.');
+      const message = err instanceof Error ? err.message : 'Could not read resume file.';
+      if (/could not extract enough text/i.test(message)) {
+        setUploadedFileName(file.name);
+        setImportWarning('Very little text found. Your PDF may be image-based. Please paste the text manually.');
+      } else {
+        onNotify(message);
+      }
     } finally {
       setUploadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -1211,17 +1224,17 @@ export function ResumeEditorView({
                 e.preventDefault();
                 handleResumeFileUpload(e.dataTransfer.files?.[0]);
               }}
-              className="rounded-xl border border-dashed border-violet-400/40 bg-violet-500/[0.06] p-4 flex flex-col sm:flex-row items-center justify-between gap-3"
+              className="w-full min-w-0 overflow-hidden rounded-xl border border-dashed border-violet-400/40 bg-violet-500/[0.06] p-4 flex flex-col sm:flex-row items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-3 w-full min-w-0 flex-1">
                 <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-violet-500 to-blue-500 text-white flex items-center justify-center shrink-0">
                   <FileUp className="w-4 h-4" />
                 </div>
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-slate-800 dark:text-slate-100 truncate">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-medium text-slate-800 dark:text-slate-100 break-all whitespace-normal">
                     {uploadedFileName || 'Drop PDF, DOCX, or TXT file here'}
                   </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-normal break-words">
                     Text is extracted in memory on the server — never stored as a raw file.
                   </p>
                 </div>
@@ -1242,6 +1255,15 @@ export function ResumeEditorView({
                 {uploadingFile ? 'Reading…' : 'Choose file'}
               </button>
             </div>
+
+            {importWarning && (
+              <p
+                role="alert"
+                className="w-full min-w-0 rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 whitespace-normal break-words"
+              >
+                {importWarning}
+              </p>
+            )}
 
             <textarea
               rows={8}
